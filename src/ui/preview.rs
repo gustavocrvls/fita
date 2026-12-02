@@ -2,7 +2,10 @@
 
 use std::path::Path;
 
-use baixavideo::engine::ytdlp::{Format, FormatPreset, MediaInfo, YtDlpError};
+use baixavideo::engine::{
+    settings::Quality,
+    ytdlp::{Entry, Format, FormatPreset, MediaInfo, YtDlpError},
+};
 use eframe::egui::{self, RichText};
 
 use super::{card, fmt};
@@ -23,6 +26,17 @@ pub enum Choice {
     M4a,
     /// A specific `format_id` from the "All formats" table.
     Format(String),
+}
+
+impl From<Quality> for Choice {
+    fn from(q: Quality) -> Self {
+        match q {
+            Quality::Best => Self::Best,
+            Quality::Height(h) => Self::Height(h),
+            Quality::Mp3 => Self::Mp3,
+            Quality::M4a => Self::M4a,
+        }
+    }
 }
 
 impl Choice {
@@ -49,20 +63,29 @@ impl Choice {
     }
 }
 
+/// Heights offered for playlists, where each video may differ.
+const PLAYLIST_HEIGHTS: [u32; 5] = [2160, 1080, 720, 480, 360];
+
 pub enum Action {
     Download,
+    /// Queue the selected playlist entries.
+    DownloadSelected,
     ChangeFolder,
 }
 
-pub fn show(
-    ui: &mut egui::Ui,
-    lookup: &Lookup,
-    choice: &mut Choice,
-    output_dir: &Path,
-    can_download: bool,
-) -> Option<Action> {
+/// Everything the card shows or edits.
+pub struct Props<'a> {
+    pub lookup: &'a Lookup,
+    pub choice: &'a mut Choice,
+    /// One flag per playlist entry (`MediaInfo::entries()` order).
+    pub selected: &'a mut Vec<bool>,
+    pub output_dir: &'a Path,
+    pub can_download: bool,
+}
+
+pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
     let mut action = None;
-    card(ui, |ui| match lookup {
+    card(ui, |ui| match props.lookup {
         Lookup::Idle => {
             ui.vertical_centered(|ui| {
                 ui.add_space(24.0);
@@ -83,9 +106,18 @@ pub fn show(
             ui.colored_label(ui.visuals().error_fg_color, error.to_string());
             ui.add(egui::Label::new(RichText::new(url).weak()).truncate());
         }
-        Lookup::Loaded { info, .. } if info.is_playlist() => playlist(ui, info),
+        Lookup::Loaded { info, .. } if info.is_playlist() => {
+            action = playlist(
+                ui,
+                info,
+                props.choice,
+                props.selected,
+                props.output_dir,
+                props.can_download,
+            );
+        }
         Lookup::Loaded { info, .. } => {
-            action = video(ui, info, choice, output_dir, can_download);
+            action = video(ui, info, props.choice, props.output_dir, props.can_download);
         }
     });
     action
@@ -130,31 +162,17 @@ fn video(
             ui.weak(meta.join("  ·  "));
             ui.add_space(4.0);
 
-            quality_row(ui, info, choice);
-
-            ui.horizontal(|ui| {
-                ui.label("Save to");
-                if ui.small_button("Change…").clicked() {
-                    action = Some(Action::ChangeFolder);
-                }
-                // Last in the row, so a long path is shortened instead of widening the layout.
-                ui.add(
-                    egui::Label::new(RichText::new(fmt::path(output_dir)).monospace()).truncate(),
-                )
-                .on_hover_text(output_dir.display().to_string());
-            });
+            let heights: Vec<u32> = info
+                .heights()
+                .into_iter()
+                .filter(|h| *h >= 144)
+                .take(6)
+                .collect();
+            quality_row(ui, &heights, choice, true);
+            save_to_row(ui, output_dir, &mut action);
 
             ui.add_space(4.0);
-            let button = egui::Button::new(RichText::new("Download").size(16.0).strong())
-                .fill(ui.visuals().selection.bg_fill)
-                .min_size(egui::vec2(150.0, 36.0));
-            let response = ui.add_enabled(can_download, button);
-            let response = if can_download {
-                response
-            } else {
-                response.on_disabled_hover_text("The downloader is still getting ready…")
-            };
-            if response.clicked() {
+            if download_button(ui, "Download", can_download) {
                 action = Some(Action::Download);
             }
         });
@@ -167,12 +185,100 @@ fn video(
     action
 }
 
-fn quality_row(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
+fn playlist(
+    ui: &mut egui::Ui,
+    info: &MediaInfo,
+    choice: &mut Choice,
+    selected: &mut Vec<bool>,
+    output_dir: &Path,
+    can_download: bool,
+) -> Option<Action> {
+    let mut action = None;
+    let entries: Vec<&Entry> = info.entries().collect();
+    selected.resize(entries.len(), true);
+
+    ui.label(
+        RichText::new(info.title.as_deref().unwrap_or("Playlist"))
+            .size(17.0)
+            .strong(),
+    );
+    let meta: Vec<String> = [
+        Some(format!("Playlist  ·  {} videos", entries.len())),
+        info.uploader.clone().or_else(|| info.channel.clone()),
+        info.extractor_key.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    ui.weak(meta.join("  ·  "));
+    ui.add_space(4.0);
+
+    let count = selected.iter().filter(|s| **s).count();
+    ui.horizontal(|ui| {
+        if ui.small_button("Select all").clicked() {
+            selected.iter_mut().for_each(|s| *s = true);
+        }
+        if ui.small_button("Select none").clicked() {
+            selected.iter_mut().for_each(|s| *s = false);
+        }
+        ui.weak(format!("{count} of {} selected", entries.len()));
+    });
+
+    egui::ScrollArea::vertical()
+        .id_salt("playlist_entries")
+        .max_height(280.0)
+        .show(ui, |ui| {
+            for (i, (entry, checked)) in entries.iter().zip(selected.iter_mut()).enumerate() {
+                ui.horizontal(|ui| {
+                    ui.checkbox(checked, "");
+                    ui.weak(format!("{:>3}", i + 1));
+                    ui.add(
+                        egui::Label::new(entry.title.as_deref().unwrap_or("Untitled")).truncate(),
+                    );
+                    if let Some(d) = entry.duration {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.weak(fmt::duration(d));
+                        });
+                    }
+                });
+            }
+        });
+
+    ui.add_space(4.0);
+    quality_row(ui, &PLAYLIST_HEIGHTS, choice, false);
+    save_to_row(ui, output_dir, &mut action);
+    ui.add_space(4.0);
+    let label = match count {
+        1 => "Download 1 video".to_string(),
+        n => format!("Download {n} videos"),
+    };
+    if download_button(ui, &label, can_download && count > 0) {
+        action = Some(Action::DownloadSelected);
+    }
+    action
+}
+
+/// Quality presets. `exact` heights come from the video itself; otherwise
+/// they are caps ("up to 720p") since playlist videos may differ.
+fn quality_row(ui: &mut egui::Ui, heights: &[u32], choice: &mut Choice, exact: bool) {
     ui.horizontal_wrapped(|ui| {
         ui.label("Quality");
         ui.selectable_value(choice, Choice::Best, "Best");
-        for h in info.heights().into_iter().filter(|h| *h >= 144).take(6) {
-            ui.selectable_value(choice, Choice::Height(h), format!("{h}p"));
+        let mut shown: Vec<u32> = heights.to_vec();
+        // A default from Settings the video doesn't have still shows as selected.
+        if let Choice::Height(h) = choice {
+            if !shown.contains(h) {
+                shown.push(*h);
+                shown.sort_unstable_by(|a, b| b.cmp(a));
+            }
+        }
+        for h in shown {
+            let text = if exact {
+                format!("{h}p")
+            } else {
+                format!("≤{h}p")
+            };
+            ui.selectable_value(choice, Choice::Height(h), text);
         }
         ui.separator();
         ui.selectable_value(choice, Choice::Mp3, "MP3");
@@ -182,6 +288,27 @@ fn quality_row(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
             ui.weak(format!("format {id}"));
         }
     });
+}
+
+fn save_to_row(ui: &mut egui::Ui, output_dir: &Path, action: &mut Option<Action>) {
+    ui.horizontal(|ui| {
+        ui.label("Save to");
+        if ui.small_button("Change…").clicked() {
+            *action = Some(Action::ChangeFolder);
+        }
+        // Last in the row, so a long path is shortened instead of widening the layout.
+        ui.add(egui::Label::new(RichText::new(fmt::path(output_dir)).monospace()).truncate())
+            .on_hover_text(output_dir.display().to_string());
+    });
+}
+
+fn download_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
+    let button = egui::Button::new(RichText::new(label).size(16.0).strong())
+        .fill(ui.visuals().selection.bg_fill)
+        .min_size(egui::vec2(150.0, 36.0));
+    ui.add_enabled(enabled, button)
+        .on_disabled_hover_text("The downloader is still getting ready, or nothing is selected.")
+        .clicked()
 }
 
 fn formats_table(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
@@ -200,6 +327,7 @@ fn formats_table(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
         "Pick one to download exactly that format. Video-only formats get the best audio added.",
     );
     egui::ScrollArea::vertical()
+        .id_salt("formats_scroll")
         .max_height(260.0)
         .show(ui, |ui| {
             egui::Grid::new("formats_grid")
@@ -250,26 +378,4 @@ fn formats_table(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
                     }
                 });
         });
-}
-
-fn playlist(ui: &mut egui::Ui, info: &MediaInfo) {
-    let count = info.playlist_count.unwrap_or(info.entries().count() as u64);
-    ui.label(
-        RichText::new(info.title.as_deref().unwrap_or("Playlist"))
-            .size(17.0)
-            .strong(),
-    );
-    ui.weak(format!("Playlist  ·  {count} videos"));
-    ui.add_space(4.0);
-    for entry in info.entries().take(8) {
-        ui.horizontal(|ui| {
-            ui.weak(entry.duration.map(fmt::duration).unwrap_or_default());
-            ui.label(entry.title.as_deref().unwrap_or("Untitled"));
-        });
-    }
-    if count > 8 {
-        ui.weak(format!("…and {} more", count - 8));
-    }
-    ui.add_space(4.0);
-    ui.weak("Downloading whole playlists comes in the next milestone. For now, paste a single video's link.");
 }

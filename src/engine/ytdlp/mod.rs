@@ -6,7 +6,7 @@ pub mod info;
 pub mod progress;
 mod run;
 
-pub use args::{DownloadOptions, FormatPreset, DEFAULT_TEMPLATE};
+pub use args::{Common, Container, DownloadOptions, FormatPreset, Subtitles, DEFAULT_TEMPLATE};
 pub use error::YtDlpError;
 pub use info::{Entry, Format, MediaInfo};
 pub use progress::Progress;

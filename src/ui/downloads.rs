@@ -20,6 +20,8 @@ pub struct Item {
 }
 
 pub enum Status {
+    /// Waiting for a free slot (see Settings → parallel downloads).
+    Queued,
     Starting,
     Downloading,
     PostProcessing(String),
@@ -34,7 +36,7 @@ impl Item {
             id,
             title,
             options,
-            status: Status::Starting,
+            status: Status::Queued,
             progress: None,
             part: 0,
             last_file: None,
@@ -42,16 +44,22 @@ impl Item {
         }
     }
 
+    /// Queued or running: not finished yet.
     pub fn is_active(&self) -> bool {
+        matches!(self.status, Status::Queued) || self.is_running()
+    }
+
+    /// yt-dlp is running for this item.
+    pub fn is_running(&self) -> bool {
         matches!(
             self.status,
             Status::Starting | Status::Downloading | Status::PostProcessing(_)
         )
     }
 
-    /// Back to the initial state, for a retry.
+    /// Back to the queue, for a retry.
     pub fn reset(&mut self) {
-        self.status = Status::Starting;
+        self.status = Status::Queued;
         self.progress = None;
         self.part = 0;
         self.last_file = None;
@@ -120,10 +128,11 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
     egui::Sides::new().shrink_left().show(
         ui,
         |ui| {
+            ui.weak(item.options.preset.label());
             ui.add(egui::Label::new(RichText::new(&item.title).strong()).truncate());
         },
         |ui| match &item.status {
-            Status::Starting | Status::Downloading | Status::PostProcessing(_) => {
+            Status::Queued | Status::Starting | Status::Downloading | Status::PostProcessing(_) => {
                 if ui.button("Cancel").clicked() {
                     actions.push(Action::Cancel(item.id));
                 }
@@ -153,6 +162,10 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
     );
 
     match &item.status {
+        Status::Queued => {
+            ui.add(egui::ProgressBar::new(0.0).desired_height(6.0));
+            ui.weak("Waiting in queue…");
+        }
         Status::Starting => {
             ui.add(
                 egui::ProgressBar::new(0.0)

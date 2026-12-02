@@ -3,7 +3,9 @@
 
 pub mod downloads;
 pub mod fmt;
+pub mod history;
 pub mod preview;
+pub mod settings;
 
 use eframe::egui;
 

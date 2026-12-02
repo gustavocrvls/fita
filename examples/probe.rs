@@ -73,7 +73,7 @@ fn main() -> ExitCode {
     }
 
     let t = Instant::now();
-    let info = match ytdlp::fetch_info(&bins, &url) {
+    let info = match ytdlp::fetch_info(&bins, &url, &Default::default()) {
         Ok(info) => info,
         Err(e) => {
             eprintln!("info failed after {:.2?}: {e}", t.elapsed());
@@ -107,7 +107,7 @@ fn main() -> ExitCode {
         url,
         output_dir,
         preset,
-        filename_template: ytdlp::DEFAULT_TEMPLATE.into(),
+        ..Default::default()
     };
     let (tx, rx) = mpsc::channel();
     let t = Instant::now();

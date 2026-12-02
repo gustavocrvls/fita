@@ -2,19 +2,22 @@
 
 use std::{ffi::OsString, path::PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use crate::engine::binaries::Binaries;
 
 /// Prefixes that mark the lines we ask yt-dlp to print, so they can't be
-/// confused with anything else on stdout.
+/// confused with anything else on its output.
 pub const PROGRESS_TAG: &str = "[baixavideo:progress]";
 pub const POSTPROCESS_TAG: &str = "[baixavideo:postprocess]";
 pub const FILE_TAG: &str = "[baixavideo:file]";
 
 pub const DEFAULT_TEMPLATE: &str = "%(title)s [%(id)s].%(ext)s";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum FormatPreset {
     /// Best video + best audio, merged.
+    #[default]
     Best,
     /// Best video no taller than this, + best audio.
     MaxHeight(u32),
@@ -25,6 +28,21 @@ pub enum FormatPreset {
 }
 
 impl FormatPreset {
+    pub fn is_audio_only(&self) -> bool {
+        matches!(self, Self::AudioMp3 | Self::AudioM4a)
+    }
+
+    /// Short label for lists and history ("Best", "720p", "MP3", …).
+    pub fn label(&self) -> String {
+        match self {
+            Self::Best => "Best".into(),
+            Self::MaxHeight(h) => format!("{h}p"),
+            Self::AudioMp3 => "MP3".into(),
+            Self::AudioM4a => "M4A".into(),
+            Self::Custom(f) => format!("format {f}"),
+        }
+    }
+
     fn args(&self) -> Vec<String> {
         let s = |v: &[&str]| v.iter().map(|a| a.to_string()).collect();
         match self {
@@ -45,16 +63,72 @@ impl FormatPreset {
     }
 }
 
+/// File format for videos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Container {
+    /// Whatever the best streams come in (often `.webm` on YouTube).
+    #[default]
+    Auto,
+    /// Prefer MP4-compatible streams and always produce `.mp4`.
+    Mp4,
+    Mkv,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Subtitles {
+    #[default]
+    Off,
+    /// Inside the video file.
+    Embed,
+    /// As separate files next to the video.
+    Files,
+}
+
+/// Options that apply to every request (lookups and downloads).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Common {
+    /// e.g. `"firefox"`: reuse that browser's logins.
+    pub cookies_from_browser: Option<String>,
+    /// e.g. `"socks5://127.0.0.1:1080"`.
+    pub proxy: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct DownloadOptions {
     pub url: String,
     pub output_dir: PathBuf,
     pub preset: FormatPreset,
     pub filename_template: String,
+    pub container: Container,
+    pub subtitles: Subtitles,
+    /// yt-dlp language patterns, e.g. `"en.*,pt.*"` or `"all"`.
+    pub subtitle_langs: String,
+    pub embed_metadata: bool,
+    pub embed_thumbnail: bool,
+    pub common: Common,
+}
+
+impl Default for DownloadOptions {
+    fn default() -> Self {
+        Self {
+            url: String::new(),
+            output_dir: PathBuf::from("."),
+            preset: FormatPreset::Best,
+            filename_template: DEFAULT_TEMPLATE.into(),
+            container: Container::Auto,
+            subtitles: Subtitles::Off,
+            subtitle_langs: "en.*".into(),
+            embed_metadata: false,
+            embed_thumbnail: false,
+            common: Common::default(),
+        }
+    }
 }
 
 /// Arguments used for every call.
-pub fn base(bins: &Binaries) -> Vec<OsString> {
+pub fn base(bins: &Binaries, common: &Common) -> Vec<OsString> {
     let mut args = os(&["--ignore-config", "--encoding", "utf-8", "--color", "never"]);
     if let Some(qjs) = &bins.qjs {
         // Clear the defaults first so a Deno/Node the user happens to have
@@ -68,19 +142,29 @@ pub fn base(bins: &Binaries) -> Vec<OsString> {
         args.push("--ffmpeg-location".into());
         args.push(dir.into());
     }
+    if let Some(browser) = common
+        .cookies_from_browser
+        .as_deref()
+        .filter(|b| !b.is_empty())
+    {
+        args.extend(os(&["--cookies-from-browser", browser]));
+    }
+    if let Some(proxy) = common.proxy.as_deref().filter(|p| !p.trim().is_empty()) {
+        args.extend(os(&["--proxy", proxy.trim()]));
+    }
     args
 }
 
 pub fn version(bins: &Binaries) -> Vec<OsString> {
-    let mut args = base(bins);
+    let mut args = base(bins, &Common::default());
     args.push("--version".into());
     args
 }
 
 /// Metadata as one JSON document. Playlists are listed flat (entries are not
 /// resolved one by one, which would be slow for long playlists).
-pub fn info(bins: &Binaries, url: &str) -> Vec<OsString> {
-    let mut args = base(bins);
+pub fn info(bins: &Binaries, url: &str, common: &Common) -> Vec<OsString> {
+    let mut args = base(bins, common);
     args.extend(os(&[
         "--dump-single-json",
         "--flat-playlist",
@@ -92,7 +176,7 @@ pub fn info(bins: &Binaries, url: &str) -> Vec<OsString> {
 }
 
 pub fn download(bins: &Binaries, opts: &DownloadOptions) -> Vec<OsString> {
-    let mut args = base(bins);
+    let mut args = base(bins, &opts.common);
     args.extend(os(&[
         "--newline",
         // `--print` implies `--quiet`; `--progress` keeps progress output on.
@@ -112,6 +196,43 @@ pub fn download(bins: &Binaries, opts: &DownloadOptions) -> Vec<OsString> {
     args.push("-P".into());
     args.push(opts.output_dir.clone().into());
     args.extend(opts.preset.args().into_iter().map(OsString::from));
+
+    let video = !opts.preset.is_audio_only();
+    if video {
+        args.extend(os(match opts.container {
+            Container::Auto => &[],
+            // Prefer streams that fit in MP4 (still highest resolution first).
+            Container::Mp4 => &[
+                "-S",
+                "res,ext:mp4:m4a",
+                "--merge-output-format",
+                "mp4",
+                "--remux-video",
+                "mp4",
+            ],
+            Container::Mkv => &["--merge-output-format", "mkv", "--remux-video", "mkv"],
+        }));
+        match opts.subtitles {
+            Subtitles::Off => {}
+            Subtitles::Embed => args.extend(os(&[
+                "--write-subs",
+                "--sub-langs",
+                &opts.subtitle_langs,
+                "--embed-subs",
+            ])),
+            Subtitles::Files => {
+                args.extend(os(&["--write-subs", "--sub-langs", &opts.subtitle_langs]))
+            }
+        }
+    }
+    if opts.embed_metadata {
+        args.push("--embed-metadata".into());
+    }
+    // Cover art can't go into .webm, which "Auto" may produce.
+    if opts.embed_thumbnail && (!video || opts.container != Container::Auto) {
+        args.push("--embed-thumbnail".into());
+    }
+
     // `--` so a "URL" starting with `-` can never be read as an option.
     args.push("--".into());
     args.push(opts.url.clone().into());
@@ -132,6 +253,7 @@ mod tests {
             ffmpeg_dir: Some("/c".into()),
             qjs: Some("/c/qjs".into()),
             versions: vec![],
+            yt_dlp_override: None,
         }
     }
 
@@ -139,13 +261,22 @@ mod tests {
         args.into_iter().map(|a| a.into_string().unwrap()).collect()
     }
 
+    fn opts(preset: FormatPreset) -> DownloadOptions {
+        DownloadOptions {
+            url: "https://example.com/v".into(),
+            output_dir: "/out".into(),
+            preset,
+            ..Default::default()
+        }
+    }
+
     #[test]
     fn base_pins_quickjs_and_ffmpeg() {
-        let args = strings(base(&bins()));
-        let joined = args.join(" ");
+        let joined = strings(base(&bins(), &Common::default())).join(" ");
         assert!(joined.contains("--ignore-config"));
         assert!(joined.contains("--no-js-runtimes --js-runtimes quickjs:/c/qjs"));
         assert!(joined.contains("--ffmpeg-location /c"));
+        assert!(!joined.contains("--cookies-from-browser") && !joined.contains("--proxy"));
     }
 
     #[test]
@@ -155,41 +286,57 @@ mod tests {
             qjs: None,
             ..bins()
         };
-        let args = strings(base(&b));
+        let args = strings(base(&b, &Common::default()));
         assert!(!args
             .iter()
             .any(|a| a.contains("js-runtimes") || a.contains("ffmpeg")));
     }
 
     #[test]
+    fn common_options_reach_every_call() {
+        let common = Common {
+            cookies_from_browser: Some("firefox".into()),
+            proxy: Some(" socks5://127.0.0.1:1080 ".into()),
+        };
+        let info = strings(info(&bins(), "https://x", &common)).join(" ");
+        assert!(info.contains("--cookies-from-browser firefox"));
+        assert!(info.contains("--proxy socks5://127.0.0.1:1080"));
+
+        let mut o = opts(FormatPreset::Best);
+        o.common = common;
+        assert!(strings(download(&bins(), &o))
+            .join(" ")
+            .contains("--cookies-from-browser firefox"));
+    }
+
+    #[test]
     fn url_always_comes_after_double_dash() {
-        let args = strings(info(&bins(), "-oops"));
+        let args = strings(info(&bins(), "-oops", &Common::default()));
         assert_eq!(&args[args.len() - 2..], ["--", "-oops"]);
 
-        let opts = DownloadOptions {
-            url: "--exec=rm".into(),
-            output_dir: "/out".into(),
-            preset: FormatPreset::Best,
-            filename_template: DEFAULT_TEMPLATE.into(),
-        };
-        let args = strings(download(&bins(), &opts));
+        let mut o = opts(FormatPreset::Best);
+        o.url = "--exec=rm".into();
+        let args = strings(download(&bins(), &o));
         assert_eq!(&args[args.len() - 2..], ["--", "--exec=rm"]);
     }
 
     #[test]
     fn download_args_include_preset_and_paths() {
-        let opts = DownloadOptions {
-            url: "https://example.com/v".into(),
-            output_dir: "/out".into(),
-            preset: FormatPreset::MaxHeight(720),
-            filename_template: DEFAULT_TEMPLATE.into(),
-        };
-        let joined = strings(download(&bins(), &opts)).join(" ");
+        let joined = strings(download(&bins(), &opts(FormatPreset::MaxHeight(720)))).join(" ");
         assert!(joined.contains("-f bv*[height<=720]+ba/b[height<=720]"));
         assert!(joined.contains("-P /out"));
         assert!(joined.contains(&format!("-o {DEFAULT_TEMPLATE}")));
         assert!(joined.contains(&format!("download:{PROGRESS_TAG}%(progress)j")));
         assert!(joined.contains(&format!("after_move:{FILE_TAG}%(filepath)s")));
+        // Defaults add nothing extra.
+        for flag in [
+            "--merge-output-format",
+            "--write-subs",
+            "--embed-metadata",
+            "--embed-thumbnail",
+        ] {
+            assert!(!joined.contains(flag), "{flag}");
+        }
     }
 
     #[test]
@@ -198,5 +345,44 @@ mod tests {
         assert!(mp3.contains("-x --audio-format mp3"));
         let m4a = FormatPreset::AudioM4a.args().join(" ");
         assert!(m4a.contains("-x --audio-format m4a"));
+    }
+
+    #[test]
+    fn container_and_subtitles_apply_to_video_only() {
+        let mut o = opts(FormatPreset::Best);
+        o.container = Container::Mp4;
+        o.subtitles = Subtitles::Embed;
+        o.subtitle_langs = "pt.*".into();
+        let joined = strings(download(&bins(), &o)).join(" ");
+        assert!(joined.contains("-S res,ext:mp4:m4a --merge-output-format mp4 --remux-video mp4"));
+        assert!(joined.contains("--write-subs --sub-langs pt.* --embed-subs"));
+
+        o.preset = FormatPreset::AudioMp3;
+        let joined = strings(download(&bins(), &o)).join(" ");
+        assert!(!joined.contains("--merge-output-format") && !joined.contains("--write-subs"));
+    }
+
+    #[test]
+    fn thumbnail_is_not_embedded_into_webm() {
+        let mut o = opts(FormatPreset::Best);
+        o.embed_thumbnail = true;
+        o.embed_metadata = true;
+        let joined = strings(download(&bins(), &o)).join(" ");
+        assert!(joined.contains("--embed-metadata"));
+        assert!(
+            !joined.contains("--embed-thumbnail"),
+            "Auto may produce .webm"
+        );
+
+        o.container = Container::Mkv;
+        assert!(strings(download(&bins(), &o))
+            .join(" ")
+            .contains("--embed-thumbnail"));
+
+        let mut audio = opts(FormatPreset::AudioMp3);
+        audio.embed_thumbnail = true;
+        assert!(strings(download(&bins(), &audio))
+            .join(" ")
+            .contains("--embed-thumbnail"));
     }
 }

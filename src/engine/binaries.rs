@@ -55,11 +55,21 @@ pub struct Binaries {
     pub qjs: Option<PathBuf>,
     /// `(name, version)` of each bundled program; empty when found on PATH.
     pub versions: Vec<(&'static str, &'static str)>,
+    /// Version of a newer yt-dlp installed by the in-app updater, when `yt_dlp` points to it.
+    pub yt_dlp_override: Option<String>,
 }
 
 impl Binaries {
     pub fn is_bundled(&self) -> bool {
         !self.versions.is_empty()
+    }
+
+    /// Version of the bundled copy of `name`, e.g. `bundled_version("yt-dlp")`.
+    pub fn bundled_version(&self, name: &str) -> Option<&'static str> {
+        self.versions
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| *v)
     }
 }
 
@@ -106,6 +116,7 @@ pub fn prepare(cache_root: &Path) -> Result<Binaries, BinariesError> {
         ffmpeg_dir: path_of("ffmpeg").and_then(|p| p.parent().map(Path::to_path_buf)),
         qjs: path_of("qjs"),
         versions: BUNDLED.iter().map(|b| (b.name, b.version)).collect(),
+        yt_dlp_override: None,
     })
 }
 
@@ -209,6 +220,7 @@ fn from_system_path() -> Result<Binaries, BinariesError> {
         ffmpeg_dir: find_in_path("ffmpeg").and_then(|p| p.parent().map(Path::to_path_buf)),
         qjs: find_in_path("qjs"),
         versions: Vec::new(),
+        yt_dlp_override: None,
     })
 }
 

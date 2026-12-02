@@ -26,6 +26,7 @@ pub struct Dev {
     pub url: Option<String>,
     pub download: bool,
     pub output_dir: Option<PathBuf>,
+    pub tab: Option<crate::app::Tab>,
     shots: Vec<(Duration, String)>,
     dir: PathBuf,
     start: Instant,
@@ -47,13 +48,18 @@ impl Dev {
                 ))
             })
             .collect();
-        if url.is_none() && shots.is_empty() {
+        if url.is_none() && shots.is_empty() && env::var_os("BAIXAVIDEO_DEV_TAB").is_none() {
             return None;
         }
         Some(Self {
             url,
             download: env::var("BAIXAVIDEO_DEV_DOWNLOAD").as_deref() == Ok("1"),
             output_dir: env::var_os("BAIXAVIDEO_DEV_OUTPUT_DIR").map(PathBuf::from),
+            tab: match env::var("BAIXAVIDEO_DEV_TAB").as_deref() {
+                Ok("history") => Some(crate::app::Tab::History),
+                Ok("settings") => Some(crate::app::Tab::Settings),
+                _ => None,
+            },
             shots,
             dir: env::var_os("BAIXAVIDEO_DEV_SHOTS_DIR").map_or_else(env::temp_dir, PathBuf::from),
             start: Instant::now(),

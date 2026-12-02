@@ -14,7 +14,7 @@ use std::{
 };
 
 use super::{
-    args::{self, DownloadOptions},
+    args::{self, Common, DownloadOptions},
     error::{classify, YtDlpError},
     info::MediaInfo,
     progress::{parse_line, OutputLine, Progress},
@@ -31,8 +31,8 @@ pub fn version(bins: &Binaries) -> Result<String, YtDlpError> {
 }
 
 /// Title, formats, playlist entries… for `url`. Blocks until yt-dlp is done.
-pub fn fetch_info(bins: &Binaries, url: &str) -> Result<MediaInfo, YtDlpError> {
-    let out = run_to_end(bins, args::info(bins, url))?;
+pub fn fetch_info(bins: &Binaries, url: &str, common: &Common) -> Result<MediaInfo, YtDlpError> {
+    let out = run_to_end(bins, args::info(bins, url, common))?;
     serde_json::from_slice(&out.stdout).map_err(|e| YtDlpError::BadOutput(e.to_string()))
 }
 

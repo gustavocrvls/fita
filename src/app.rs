@@ -7,8 +7,11 @@ use std::{
 
 use baixavideo::engine::{
     binaries::{self, Binaries},
+    history::{self, History},
     paths,
-    ytdlp::{self, DownloadEvent, DownloadOptions, MediaInfo, YtDlpError},
+    settings::Settings,
+    update,
+    ytdlp::{self, DownloadEvent, DownloadOptions, FormatPreset, MediaInfo, YtDlpError},
 };
 use eframe::egui;
 
@@ -16,8 +19,10 @@ use crate::{
     desktop,
     ui::{
         self,
-        downloads::{self, Item},
+        downloads::{self, Item, Status},
+        history as history_ui,
         preview::{self, Choice, Lookup},
+        settings::{self as settings_ui, UpdateStatus},
     },
 };
 
@@ -37,6 +42,7 @@ enum Event {
         id: u64,
         event: DownloadEvent,
     },
+    UpdateFinished(Result<update::Outcome, update::UpdateError>),
 }
 
 enum Engine {
@@ -48,11 +54,25 @@ enum Engine {
     Failed(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Download,
+    History,
+    Settings,
+}
+
 pub struct App {
     ctx: egui::Context,
     tx: Sender<Event>,
     events: Receiver<Event>,
     engine: Engine,
+
+    data_dir: PathBuf,
+    settings: Settings,
+    /// What's on disk, to save only when something changed.
+    saved_settings: Settings,
+    history: History,
+    tab: Tab,
 
     url: String,
     focus_url: bool,
@@ -61,11 +81,17 @@ pub struct App {
     lookup_generation: u64,
     /// A lookup requested before the engine was ready.
     pending_lookup: Option<String>,
-
     choice: Choice,
-    output_dir: PathBuf,
+    /// Checked playlist entries.
+    selected: Vec<bool>,
+
+    /// In queue order: oldest first.
     downloads: Vec<Item>,
     next_id: u64,
+
+    update_status: UpdateStatus,
+    history_filter: String,
+    confirm_clear_history: bool,
 
     #[cfg(debug_assertions)]
     dev: Option<crate::dev::Dev>,
@@ -76,48 +102,76 @@ impl App {
         ui::setup_style(&cc.egui_ctx);
         egui_extras::install_image_loaders(&cc.egui_ctx);
 
+        let data_dir = paths::data_dir();
+        let settings = Settings::load(&data_dir);
         let (tx, events) = mpsc::channel();
-        {
-            let (tx, ctx) = (tx.clone(), cc.egui_ctx.clone());
-            // Unpack the bundled binaries and run `yt-dlp --version` once: on
-            // macOS the first run of a new yt-dlp takes ~15 s while the system
-            // scans it, so do it now rather than on the user's first lookup.
-            thread::spawn(move || {
-                let event = match binaries::prepare(&paths::cache_dir()) {
-                    Ok(bins) => Event::EngineReady {
-                        yt_dlp_version: ytdlp::version(&bins).ok(),
-                        bins,
-                    },
-                    Err(e) => Event::EngineFailed(e.to_string()),
-                };
-                let _ = tx.send(event);
-                ctx.request_repaint();
-            });
-        }
-
-        Self {
+        let app = Self {
             ctx: cc.egui_ctx.clone(),
             tx,
             events,
             engine: Engine::Preparing,
+            history: History::load(&data_dir),
+            choice: settings.default_quality.into(),
+            saved_settings: settings.clone(),
+            settings,
+            data_dir,
+            tab: Tab::Download,
             url: String::new(),
             focus_url: true,
             lookup: Lookup::Idle,
             lookup_generation: 0,
             pending_lookup: None,
-            choice: Choice::Best,
-            output_dir: desktop::default_download_dir(),
+            selected: Vec::new(),
             downloads: Vec::new(),
             next_id: 1,
+            update_status: UpdateStatus::Idle,
+            history_filter: String::new(),
+            confirm_clear_history: false,
             #[cfg(debug_assertions)]
             dev: crate::dev::Dev::from_env(),
-        }
+        };
+        app.prepare_engine();
+        app
+    }
+
+    /// Unpacks the bundled tools (or picks an updated yt-dlp) and runs
+    /// `yt-dlp --version` once: on macOS the first run of a new yt-dlp takes
+    /// ~15 s while the system scans it, so do it now, in the background.
+    fn prepare_engine(&self) {
+        let (tx, ctx, data_dir) = (self.tx.clone(), self.ctx.clone(), self.data_dir.clone());
+        thread::spawn(move || {
+            let event = match binaries::prepare(&paths::cache_dir()) {
+                Ok(mut bins) => {
+                    update::apply(&mut bins, &data_dir);
+                    Event::EngineReady {
+                        yt_dlp_version: ytdlp::version(&bins).ok(),
+                        bins,
+                    }
+                }
+                Err(e) => Event::EngineFailed(e.to_string()),
+            };
+            let _ = tx.send(event);
+            ctx.request_repaint();
+        });
     }
 
     fn bins(&self) -> Option<&Binaries> {
         match &self.engine {
             Engine::Ready { bins, .. } => Some(bins),
             _ => None,
+        }
+    }
+
+    fn output_dir(&self) -> PathBuf {
+        self.settings
+            .output_dir
+            .clone()
+            .unwrap_or_else(desktop::default_download_dir)
+    }
+
+    fn change_output_dir(&mut self) {
+        if let Some(dir) = desktop::pick_folder(&self.output_dir()) {
+            self.settings.output_dir = Some(dir);
         }
     }
 
@@ -130,7 +184,8 @@ impl App {
         }
         self.lookup_generation += 1;
         self.lookup = Lookup::Loading { url: url.clone() };
-        self.choice = Choice::Best;
+        self.choice = self.settings.default_quality.into();
+        self.selected.clear();
         match self.bins().cloned() {
             Some(bins) => self.spawn_lookup(bins, url),
             None => self.pending_lookup = Some(url),
@@ -139,8 +194,9 @@ impl App {
 
     fn spawn_lookup(&self, bins: Binaries, url: String) {
         let (tx, ctx, generation) = (self.tx.clone(), self.ctx.clone(), self.lookup_generation);
+        let common = self.settings.common();
         thread::spawn(move || {
-            let result = ytdlp::fetch_info(&bins, &url);
+            let result = ytdlp::fetch_info(&bins, &url, &common);
             let _ = tx.send(Event::Info {
                 generation,
                 url,
@@ -152,38 +208,89 @@ impl App {
 
     // ---- downloads -----------------------------------------------------
 
-    fn start_download(&mut self) {
+    fn download_options(&self, url: String, preset: FormatPreset) -> DownloadOptions {
+        let s = &self.settings;
+        DownloadOptions {
+            url,
+            output_dir: self.output_dir(),
+            preset,
+            filename_template: s.filename_template.clone(),
+            container: s.container,
+            subtitles: s.subtitles,
+            subtitle_langs: s.subtitle_langs.clone(),
+            embed_metadata: s.embed_metadata,
+            embed_thumbnail: s.embed_thumbnail,
+            common: s.common(),
+        }
+    }
+
+    fn enqueue(&mut self, title: String, options: DownloadOptions) {
+        self.downloads.push(Item::new(self.next_id, title, options));
+        self.next_id += 1;
+    }
+
+    fn download_current(&mut self) {
         let Lookup::Loaded { url, info } = &self.lookup else {
             return;
         };
-        let options = DownloadOptions {
-            url: info.webpage_url.clone().unwrap_or_else(|| url.clone()),
-            output_dir: self.output_dir.clone(),
-            preset: self.choice.to_preset(info),
-            filename_template: ytdlp::DEFAULT_TEMPLATE.into(),
-        };
-        let title = info.title.clone().unwrap_or_else(|| options.url.clone());
-        let mut item = Item::new(self.next_id, title, options);
-        self.next_id += 1;
-        self.launch(&mut item);
-        self.downloads.insert(0, item);
+        let url = info.webpage_url.clone().unwrap_or_else(|| url.clone());
+        let title = info.title.clone().unwrap_or_else(|| url.clone());
+        let options = self.download_options(url, self.choice.to_preset(info));
+        self.enqueue(title, options);
     }
 
-    fn launch(&self, item: &mut Item) {
-        let Some(bins) = self.bins() else {
-            item.apply(DownloadEvent::Failed(YtDlpError::Spawn(
-                "the downloader isn't ready".into(),
-            )));
+    fn download_selected_entries(&mut self) {
+        let Lookup::Loaded { info, .. } = &self.lookup else {
             return;
         };
-        let (tx, ctx, id) = (self.tx.clone(), self.ctx.clone(), item.id);
-        let result = ytdlp::start_download(bins, &item.options, move |event| {
-            let _ = tx.send(Event::Download { id, event });
-            ctx.request_repaint();
-        });
-        match result {
-            Ok(handle) => item.handle = Some(handle),
-            Err(e) => item.apply(DownloadEvent::Failed(e)),
+        let preset = self.choice.to_preset(info);
+        let picks: Vec<(String, String)> = info
+            .entries()
+            .zip(&self.selected)
+            .filter(|(_, selected)| **selected)
+            .filter_map(|(entry, _)| {
+                let url = entry.url.clone().filter(|u| u.starts_with("http"))?;
+                Some((entry.title.clone().unwrap_or_else(|| url.clone()), url))
+            })
+            .collect();
+        for (title, url) in picks {
+            let options = self.download_options(url, preset.clone());
+            self.enqueue(title, options);
+        }
+    }
+
+    /// Starts queued downloads while there are free slots.
+    fn pump_queue(&mut self) {
+        let Some(bins) = self.bins().cloned() else {
+            return;
+        };
+        let running = self.downloads.iter().filter(|i| i.is_running()).count();
+        let mut free = usize::from(self.settings.max_parallel).saturating_sub(running);
+        for item in &mut self.downloads {
+            if free == 0 {
+                break;
+            }
+            if matches!(item.status, Status::Queued) {
+                launch(&bins, &self.tx, &self.ctx, item);
+                free -= 1;
+            }
+        }
+    }
+
+    fn on_download_event(&mut self, id: u64, event: DownloadEvent) {
+        let Some(item) = self.downloads.iter_mut().find(|i| i.id == id) else {
+            return;
+        };
+        item.apply(event);
+        if let Status::Finished(file) = &item.status {
+            self.history.add(history::Entry {
+                title: item.title.clone(),
+                url: item.options.url.clone(),
+                file: file.clone(),
+                format: item.options.preset.label(),
+                finished_at: history::now(),
+            });
+            let _ = self.history.save(&self.data_dir);
         }
     }
 
@@ -191,27 +298,92 @@ impl App {
         use downloads::Action;
         match action {
             Action::Cancel(id) => {
-                if let Some(handle) = self
-                    .downloads
-                    .iter()
-                    .find(|i| i.id == id)
-                    .and_then(|i| i.handle.as_ref())
-                {
-                    handle.cancel();
+                if let Some(item) = self.downloads.iter_mut().find(|i| i.id == id) {
+                    match &item.handle {
+                        Some(handle) => handle.cancel(),
+                        None if matches!(item.status, Status::Queued) => {
+                            item.status = Status::Cancelled
+                        }
+                        None => {}
+                    }
                 }
             }
             Action::Retry(id) => {
-                if let Some(pos) = self.downloads.iter().position(|i| i.id == id) {
-                    let mut item = self.downloads.remove(pos);
+                if let Some(item) = self.downloads.iter_mut().find(|i| i.id == id) {
                     item.reset();
-                    self.launch(&mut item);
-                    self.downloads.insert(pos, item);
                 }
             }
-            Action::Remove(id) => self.downloads.retain(|i| i.id != id || i.is_active()),
+            Action::Remove(id) => self.downloads.retain(|i| i.id != id || i.is_running()),
             Action::ClearFinished => self.downloads.retain(Item::is_active),
             Action::Open(path) => desktop::open_file(&path),
             Action::Reveal(path) => desktop::reveal_in_folder(&path),
+        }
+    }
+
+    // ---- settings & history -----------------------------------------
+
+    fn apply_settings_action(&mut self, action: settings_ui::Action) {
+        use settings_ui::Action;
+        match action {
+            Action::ChangeFolder => self.change_output_dir(),
+            Action::UseDownloadsFolder => self.settings.output_dir = None,
+            Action::OpenFolder(dir) => desktop::open_file(&dir),
+            Action::UpdateYtDlp => {
+                let current = match &self.engine {
+                    Engine::Ready { yt_dlp_version, .. } => yt_dlp_version.clone(),
+                    _ => None,
+                };
+                self.update_status = UpdateStatus::Working;
+                let (tx, ctx, data_dir) =
+                    (self.tx.clone(), self.ctx.clone(), self.data_dir.clone());
+                thread::spawn(move || {
+                    let result = update::install_latest(&data_dir, current.as_deref());
+                    let _ = tx.send(Event::UpdateFinished(result));
+                    ctx.request_repaint();
+                });
+            }
+            Action::ResetYtDlp => {
+                self.update_status = match update::reset(&self.data_dir) {
+                    Ok(()) => {
+                        self.engine = Engine::Preparing;
+                        self.prepare_engine();
+                        UpdateStatus::Done("Using the bundled version.".into())
+                    }
+                    Err(e) => {
+                        UpdateStatus::Failed(format!("Couldn't remove the updated copy: {e}"))
+                    }
+                };
+            }
+        }
+    }
+
+    fn apply_history_action(&mut self, action: history_ui::Action) {
+        use history_ui::Action;
+        match action {
+            Action::Open(path) => desktop::open_file(&path),
+            Action::Reveal(path) => desktop::reveal_in_folder(&path),
+            Action::CopyLink(url) => self.ctx.copy_text(url),
+            Action::LookUp(url) => {
+                self.tab = Tab::Download;
+                self.url = url;
+                self.start_lookup();
+            }
+            Action::Remove(index) => {
+                if index < self.history.entries.len() {
+                    self.history.entries.remove(index);
+                    let _ = self.history.save(&self.data_dir);
+                }
+            }
+            Action::Clear => {
+                self.history.entries.clear();
+                let _ = self.history.save(&self.data_dir);
+            }
+        }
+    }
+
+    fn save_settings_if_changed(&mut self) {
+        if self.settings != self.saved_settings && self.settings.save(&self.data_dir).is_ok() {
+            self.saved_settings = self.settings.clone();
         }
     }
 
@@ -222,7 +394,10 @@ impl App {
             return;
         };
         if let Some(dir) = dev.output_dir.take() {
-            self.output_dir = dir;
+            self.settings.output_dir = Some(dir);
+        }
+        if let Some(tab) = dev.tab.take() {
+            self.tab = tab;
         }
         if let Some(url) = dev.url.take() {
             self.url = url;
@@ -230,7 +405,12 @@ impl App {
         }
         if dev.download && matches!(self.lookup, Lookup::Loaded { .. }) && self.bins().is_some() {
             dev.download = false;
-            self.start_download();
+            match &self.lookup {
+                Lookup::Loaded { info, .. } if info.is_playlist() => {
+                    self.download_selected_entries()
+                }
+                _ => self.download_current(),
+            }
         }
         dev.tick(ctx);
         self.dev = Some(dev);
@@ -238,12 +418,35 @@ impl App {
 
     // ---- drawing -------------------------------------------------------
 
+    fn header(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            ui.heading("baixavideo");
+            ui.weak("video downloader");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.selectable_value(&mut self.tab, Tab::Settings, "Settings");
+                ui.selectable_value(&mut self.tab, Tab::History, "History");
+                let active = self.downloads.iter().filter(|i| i.is_active()).count();
+                let label = if active > 0 {
+                    format!("Download ({active})")
+                } else {
+                    "Download".into()
+                };
+                ui.selectable_value(&mut self.tab, Tab::Download, label);
+            });
+        });
+        if self.tab == Tab::Download {
+            self.url_bar(ui);
+        }
+        ui.add_space(8.0);
+    }
+
     fn url_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             let button_width = 96.0;
             let response = ui.add(
                 egui::TextEdit::singleline(&mut self.url)
-                    .hint_text("Paste a video link…")
+                    .hint_text("Paste a video or playlist link…")
                     .font(egui::TextStyle::Body)
                     .margin(egui::vec2(8.0, 6.0))
                     .desired_width(
@@ -281,8 +484,13 @@ impl App {
             } => {
                 let check = |found: bool| if found { "✔" } else { "✘" };
                 ui.weak(format!(
-                    "yt-dlp {} · ffmpeg {} · QuickJS {}{}",
+                    "yt-dlp {}{} · ffmpeg {} · QuickJS {}{}",
                     yt_dlp_version.as_deref().unwrap_or("?"),
+                    if bins.yt_dlp_override.is_some() {
+                        " (updated)"
+                    } else {
+                        ""
+                    },
                     check(bins.ffmpeg_dir.is_some()),
                     check(bins.qjs.is_some()),
                     if bins.is_bundled() {
@@ -291,6 +499,17 @@ impl App {
                         " · using tools from PATH"
                     },
                 ));
+                let running = self.downloads.iter().filter(|i| i.is_running()).count();
+                let queued = self
+                    .downloads
+                    .iter()
+                    .filter(|i| matches!(i.status, Status::Queued))
+                    .count();
+                if running + queued > 0 {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.weak(format!("{running} downloading · {queued} queued"));
+                    });
+                }
             }
             Engine::Failed(message) => {
                 ui.colored_label(
@@ -299,6 +518,83 @@ impl App {
                 );
             }
         });
+    }
+
+    fn download_tab(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                ui.add_space(4.0);
+                let output_dir = self.output_dir();
+                let can_download = self.bins().is_some();
+                let props = preview::Props {
+                    lookup: &self.lookup,
+                    choice: &mut self.choice,
+                    selected: &mut self.selected,
+                    output_dir: &output_dir,
+                    can_download,
+                };
+                match preview::show(ui, props) {
+                    Some(preview::Action::Download) => self.download_current(),
+                    Some(preview::Action::DownloadSelected) => self.download_selected_entries(),
+                    Some(preview::Action::ChangeFolder) => self.change_output_dir(),
+                    None => {}
+                }
+
+                ui.add_space(12.0);
+                for action in downloads::show(ui, &self.downloads) {
+                    self.apply_download_action(action);
+                }
+            });
+    }
+
+    fn settings_tab(&mut self, ui: &mut egui::Ui) {
+        let output_dir = self.output_dir();
+        let (yt_dlp_version, yt_dlp_updated, engine_ready) = match &self.engine {
+            Engine::Ready {
+                bins,
+                yt_dlp_version,
+            } => (yt_dlp_version.clone(), bins.yt_dlp_override.is_some(), true),
+            _ => (None, false, false),
+        };
+        let portable = paths::portable_dir().is_some();
+        let candidate = paths::portable_dir_candidate();
+        let actions = egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                settings_ui::show(
+                    ui,
+                    settings_ui::Props {
+                        settings: &mut self.settings,
+                        output_dir: &output_dir,
+                        yt_dlp_version: yt_dlp_version.as_deref(),
+                        yt_dlp_updated,
+                        engine_ready,
+                        update: &self.update_status,
+                        data_dir: &self.data_dir,
+                        portable,
+                        portable_candidate: candidate.as_deref(),
+                    },
+                )
+            })
+            .inner;
+        for action in actions {
+            self.apply_settings_action(action);
+        }
+    }
+}
+
+/// Starts yt-dlp for `item`, forwarding its events to the UI thread.
+fn launch(bins: &Binaries, tx: &Sender<Event>, ctx: &egui::Context, item: &mut Item) {
+    item.status = Status::Starting;
+    let (tx, ctx, id) = (tx.clone(), ctx.clone(), item.id);
+    let result = ytdlp::start_download(bins, &item.options, move |event| {
+        let _ = tx.send(Event::Download { id, event });
+        ctx.request_repaint();
+    });
+    match result {
+        Ok(handle) => item.handle = Some(handle),
+        Err(e) => item.apply(DownloadEvent::Failed(e)),
     }
 }
 
@@ -347,13 +643,23 @@ impl eframe::App for App {
                         };
                     }
                 }
-                Event::Download { id, event } => {
-                    if let Some(item) = self.downloads.iter_mut().find(|i| i.id == id) {
-                        item.apply(event);
-                    }
+                Event::Download { id, event } => self.on_download_event(id, event),
+                Event::UpdateFinished(result) => {
+                    self.update_status = match result {
+                        Ok(update::Outcome::Installed(version)) => {
+                            self.engine = Engine::Preparing;
+                            self.prepare_engine();
+                            UpdateStatus::Done(format!("Updated to {version}."))
+                        }
+                        Ok(update::Outcome::AlreadyLatest(version)) => {
+                            UpdateStatus::Done(format!("You have the latest version ({version})."))
+                        }
+                        Err(e) => UpdateStatus::Failed(e.to_string()),
+                    };
                 }
             }
         }
+        self.pump_queue();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -362,45 +668,26 @@ impl eframe::App for App {
             self.status_bar(ui);
             ui.add_space(2.0);
         });
+        egui::Panel::top("header").show(ui, |ui| self.header(ui));
 
-        egui::Panel::top("header").show(ui, |ui| {
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                ui.heading("baixavideo");
-                ui.weak("video downloader");
-            });
-            self.url_bar(ui);
-            ui.add_space(8.0);
+        egui::CentralPanel::default().show(ui, |ui| match self.tab {
+            Tab::Download => self.download_tab(ui),
+            Tab::History => {
+                let actions = history_ui::show(
+                    ui,
+                    &self.history.entries,
+                    &mut self.history_filter,
+                    &mut self.confirm_clear_history,
+                    history::now(),
+                );
+                for action in actions {
+                    self.apply_history_action(action);
+                }
+            }
+            Tab::Settings => self.settings_tab(ui),
         });
 
-        egui::CentralPanel::default().show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    ui.add_space(4.0);
-                    let can_download = self.bins().is_some();
-                    match preview::show(
-                        ui,
-                        &self.lookup,
-                        &mut self.choice,
-                        &self.output_dir,
-                        can_download,
-                    ) {
-                        Some(preview::Action::Download) => self.start_download(),
-                        Some(preview::Action::ChangeFolder) => {
-                            if let Some(dir) = desktop::pick_folder(&self.output_dir) {
-                                self.output_dir = dir;
-                            }
-                        }
-                        None => {}
-                    }
-
-                    ui.add_space(12.0);
-                    for action in downloads::show(ui, &self.downloads) {
-                        self.apply_download_action(action);
-                    }
-                });
-        });
+        self.save_settings_if_changed();
     }
 
     /// Stops running downloads (and their ffmpeg processes) when the window closes.

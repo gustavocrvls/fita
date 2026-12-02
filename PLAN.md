@@ -100,9 +100,9 @@ baixavideo/
 │   │   │   ├── info.rs       # serde types for --dump-single-json (unit tested)
 │   │   │   ├── error.rs      # map yt-dlp stderr to friendly errors (unit tested)
 │   │   │   └── run.rs        # version / fetch_info / start_download + cancel
-│   │   ├── queue.rs          # M3
-│   │   ├── settings.rs       # M3
-│   │   └── history.rs        # M3
+│   │   ├── settings.rs       # M3 (settings.json)
+│   │   ├── history.rs        # M3 (history.json)
+│   │   └── update.rs         # M3 (optional yt-dlp update)
 │   └── i18n/                 # pt-BR + en strings
 ├── examples/probe.rs         # drive the engine from the terminal (info, download, cancel)
 ├── xtask/                    # cargo xtask fetch-binaries (manifest.rs pins versions + hashes)
@@ -144,12 +144,14 @@ baixavideo/
 - [ ] Not yet clicked by a person: folder dialog, Open, Show in folder, Retry (built and type-checked, but dev mode can't press them)
 
 ### M3 — Queue, playlists, settings (2 days)
-- [ ] `core::queue` with configurable parallel downloads (default 3)
-- [ ] Playlists: list the entries with checkboxes and "select all"; each one becomes its own queue item
-- [ ] Settings: default folder, default format, container for merged video (auto / mp4 / mkv; "Best" currently gives `.webm` when YouTube's best is AV1/VP9 + Opus), filename template, concurrency, subtitles, embed thumbnail/metadata, cookies from browser (`--cookies-from-browser`), proxy
-- [ ] Portable data folder detection (next to the exe if writable, otherwise the OS data dir)
-- [ ] History screen (saved), "clear history"
-- [ ] Optional "Update yt-dlp" / "Reset to bundled" button
+- [x] Download queue with configurable parallel downloads (default 3, 1–5); queued items can be cancelled, failed ones retried (back to the queue)
+- [x] Playlists (and channel tabs): entries with checkboxes, select all/none; each one becomes its own queue item. Checked with a 36-video channel tab at 2 in parallel
+- [x] Settings page, saved to `settings.json` on change: folder, default quality, video format (**MP4 by default**, MKV, Original), filename template, parallel downloads, subtitles (off / embedded / files + languages), embed metadata and thumbnail (both on by default), cookies from browser, proxy
+- [x] Portable data folder: a `baixavideo-data/` folder next to the exe (next to the `.app` on macOS) turns it on; otherwise the OS data/cache dirs. `BAIXAVIDEO_DATA_DIR` / `BAIXAVIDEO_CACHE_DIR` override for tests
+- [x] History tab (`history.json`, max 1000): search, Open, Show in folder, Download again, Copy link, Remove, Clear (with confirmation)
+- [x] "Check for update" / "Use bundled version" for yt-dlp: latest GitHub release, checked against its SHA2-256SUMS, unpacked into `<data>/yt-dlp/<version>/`; only used while newer than the bundled copy
+- [x] Updater checked against the real GitHub release (`cargo test -- --ignored installs_latest`: download, checksum, unpack, run, "already latest", reset)
+- [ ] Not yet clicked by a person: the Settings/History buttons dev mode can't press
 
 ### M4 — Polish (1–2 days)
 - [ ] Clear error messages (unsupported URL, private video, geo-blocked, needs login, no network)
@@ -200,4 +202,4 @@ baixavideo/
 
 ## 7. Next step
 
-M0–M2 are done. Next is **M3**: download queue with a concurrency limit, playlists, settings (incl. mp4/mkv container), portable data folder and history.
+M0–M3 are done. Next is **M4**: polish (light/dark theme, a font for emoji/CJK titles, pt-BR, notifications, icon).
