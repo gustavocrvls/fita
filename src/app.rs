@@ -673,6 +673,7 @@ impl App {
                     output_dir: &output_dir,
                     can_download,
                     audio_format: &mut self.settings.audio_format,
+                    container: self.settings.container,
                 };
                 match preview::show(ui, props) {
                     Some(preview::Action::Download) => self.download_current(),

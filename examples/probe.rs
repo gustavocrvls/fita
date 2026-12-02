@@ -13,17 +13,18 @@ use std::{
 
 use baixavideo::engine::{
     binaries, paths,
-    ytdlp::{self, AudioFormat, DownloadEvent, DownloadOptions, FormatPreset},
+    ytdlp::{self, AudioFormat, Container, DownloadEvent, DownloadOptions, FormatPreset},
 };
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(url) = args.next() else {
-        eprintln!("usage: probe <url> [--download <dir>] [--preset best|720|mp3|m4a|opus|flac|wav] [--music] [--cancel-after <secs>]");
+        eprintln!("usage: probe <url> [--download <dir>] [--preset best|720|mp3|m4a|opus|flac|wav] [--music] [--mp4] [--cancel-after <secs>]");
         return ExitCode::FAILURE;
     };
     let (mut download_dir, mut preset, mut cancel_after) = (None, FormatPreset::Best, None);
     let mut music = false;
+    let mut mp4 = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--download" => download_dir = args.next().map(PathBuf::from),
@@ -42,6 +43,7 @@ fn main() -> ExitCode {
             }
             // Music mode as the app's defaults: tags, square cover, "Artist - Song" names.
             "--music" => music = true,
+            "--mp4" => mp4 = true,
             "--cancel-after" => {
                 cancel_after = args
                     .next()
@@ -111,6 +113,7 @@ fn main() -> ExitCode {
     };
     let opts = DownloadOptions {
         url,
+        container: if mp4 { Container::Mp4 } else { Container::Auto },
         output_dir,
         preset,
         music_tags: music,

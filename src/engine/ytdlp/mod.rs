@@ -8,7 +8,7 @@ mod run;
 
 pub use args::{
     AudioFormat, Common, Container, DownloadOptions, FormatPreset, Subtitles,
-    DEFAULT_MUSIC_TEMPLATE, DEFAULT_TEMPLATE, MP3_BITRATES,
+    DEFAULT_MUSIC_TEMPLATE, DEFAULT_TEMPLATE, MP3_BITRATES, MP4_COMPATIBLE_MAX_HEIGHT,
 };
 pub use error::YtDlpError;
 pub use info::{Entry, Format, MediaInfo};

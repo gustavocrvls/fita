@@ -4,7 +4,10 @@ use std::path::Path;
 
 use baixavideo::engine::{
     settings::Quality,
-    ytdlp::{AudioFormat, Entry, Format, FormatPreset, MediaInfo, YtDlpError},
+    ytdlp::{
+        AudioFormat, Container, Entry, Format, FormatPreset, MediaInfo, YtDlpError,
+        MP4_COMPATIBLE_MAX_HEIGHT,
+    },
 };
 use baixavideo::tr;
 use eframe::egui;
@@ -85,6 +88,8 @@ pub struct Props<'a> {
     pub can_download: bool,
     /// Edited in place: it is the setting.
     pub audio_format: &'a mut AudioFormat,
+    /// MP4 (compatible) caps YouTube at 1080p: higher choices are hidden.
+    pub container: Container,
 }
 
 pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
@@ -126,6 +131,7 @@ pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
                 props.selected,
                 props.output_dir,
                 props.can_download,
+                props.container,
             );
         }
         Lookup::Loaded { info, .. } => {
@@ -136,6 +142,7 @@ pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
                 props.audio_format,
                 props.output_dir,
                 props.can_download,
+                props.container,
             );
         }
     });
@@ -149,6 +156,7 @@ fn video(
     audio: &mut AudioFormat,
     output_dir: &Path,
     can_download: bool,
+    container: Container,
 ) -> Option<Action> {
     let mut action = None;
     ui.horizontal_top(|ui| {
@@ -185,13 +193,13 @@ fn video(
             ui.label(caps(details.join("  ·  ")));
             ui.add_space(10.0);
 
-            let heights: Vec<u32> = info
-                .heights()
-                .into_iter()
-                .filter(|h| *h >= 144)
-                .take(6)
-                .collect();
+            let mut heights: Vec<u32> = info.heights().into_iter().filter(|h| *h >= 144).collect();
+            let capped = cap_for_mp4(&mut heights, container);
+            heights.truncate(6);
             quality_row(ui, &heights, choice, audio, true);
+            if capped {
+                mp4_note(ui);
+            }
             save_to_row(ui, output_dir, &mut action);
 
             ui.add_space(8.0);
@@ -209,6 +217,7 @@ fn video(
     action
 }
 
+#[allow(clippy::too_many_arguments)] // plain widget inputs; a struct adds nothing here
 fn playlist(
     ui: &mut egui::Ui,
     info: &MediaInfo,
@@ -217,6 +226,7 @@ fn playlist(
     selected: &mut Vec<bool>,
     output_dir: &Path,
     can_download: bool,
+    container: Container,
 ) -> Option<Action> {
     let mut action = None;
     let entries: Vec<&Entry> = info.entries().collect();
@@ -287,7 +297,12 @@ fn playlist(
         });
 
     ui.add_space(4.0);
-    quality_row(ui, &PLAYLIST_HEIGHTS, choice, audio, false);
+    let mut heights = PLAYLIST_HEIGHTS.to_vec();
+    let capped = cap_for_mp4(&mut heights, container);
+    quality_row(ui, &heights, choice, audio, false);
+    if capped {
+        mp4_note(ui);
+    }
     save_to_row(ui, output_dir, &mut action);
     ui.add_space(4.0);
     let label = match count {
@@ -298,6 +313,23 @@ fn playlist(
         action = Some(Action::DownloadSelected);
     }
     action
+}
+
+/// MP4 (compatible) can't go above 1080p on YouTube: drops those heights.
+/// Returns whether any were dropped.
+fn cap_for_mp4(heights: &mut Vec<u32>, container: Container) -> bool {
+    let before = heights.len();
+    if container == Container::Mp4 {
+        heights.retain(|h| *h <= MP4_COMPATIBLE_MAX_HEIGHT);
+    }
+    heights.len() != before
+}
+
+fn mp4_note(ui: &mut egui::Ui) {
+    ui.label(meta(tr!(
+        "MP4 (opens everywhere) goes up to 1080p here. For 4K, pick MKV in Settings.",
+        "MP4 (abre em qualquer lugar) vai até 1080p aqui. Para 4K, escolha MKV em Configurações."
+    )));
 }
 
 /// Quality presets. `exact` heights come from the video itself; otherwise

@@ -24,6 +24,11 @@ const MUSIC_TITLE_NOISE: &str = r"(?i)\s*[(\[][^)\]]*\b(?:official|oficial|lyric
 /// Crops the cover to a centered square, as music players expect.
 const SQUARE_COVER: &str = "ThumbnailsConvertor+ffmpeg_o:-c:v mjpeg -qmin 1 -qscale:v 1 -vf crop=\"'if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\"";
 
+/// Format sort for the MP4 container: H.264 video and AAC audio first.
+pub const MP4_COMPATIBLE_SORT: &str = "vcodec:h264,res,acodec:aac";
+/// The highest resolution YouTube serves as H.264.
+pub const MP4_COMPATIBLE_MAX_HEIGHT: u32 = 1080;
+
 /// File format for audio-only downloads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -289,10 +294,12 @@ pub fn download(bins: &Binaries, opts: &DownloadOptions) -> Vec<OsString> {
     if video {
         args.extend(os(match opts.container {
             Container::Auto => &[],
-            // Prefer streams that fit in MP4 (still highest resolution first).
+            // "Plays everywhere" (QuickTime, phones, TVs): H.264 + AAC first,
+            // then resolution. On YouTube that means up to 1080p: higher
+            // resolutions only come as AV1/VP9, which QuickTime can't open.
             Container::Mp4 => &[
                 "-S",
-                "res,ext:mp4:m4a",
+                MP4_COMPATIBLE_SORT,
                 "--merge-output-format",
                 "mp4",
                 "--remux-video",
@@ -509,7 +516,9 @@ mod tests {
         o.subtitles = Subtitles::Embed;
         o.subtitle_langs = "pt.*".into();
         let joined = strings(download(&bins(), &o)).join(" ");
-        assert!(joined.contains("-S res,ext:mp4:m4a --merge-output-format mp4 --remux-video mp4"));
+        assert!(joined.contains(&format!(
+            "-S {MP4_COMPATIBLE_SORT} --merge-output-format mp4 --remux-video mp4"
+        )));
         assert!(joined.contains("--write-subs --sub-langs pt.* --embed-subs"));
 
         o.preset = FormatPreset::Audio(AudioFormat::Mp3);

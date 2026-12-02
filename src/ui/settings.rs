@@ -137,11 +137,20 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             ui.label(theme::caps(tr!("Video format", "Formato do vídeo")));
             ui.horizontal(|ui| {
                 ui.radio_value(&mut s.container, Container::Mp4, "MP4")
-                    .on_hover_text(tr!("Plays everywhere. Picks MP4-friendly streams, still at the highest resolution.", "Toca em qualquer lugar. Escolhe streams compatíveis com MP4, ainda na maior resolução."));
+                    .on_hover_text(tr!(
+                        "Opens everywhere (QuickTime, iPhone, TVs, Windows): H.264 + AAC. On YouTube that means up to 1080p, since higher resolutions only come as AV1/VP9.",
+                        "Abre em qualquer lugar (QuickTime, iPhone, TVs, Windows): H.264 + AAC. No YouTube vai até 1080p, porque acima disso o YouTube só oferece AV1/VP9."
+                    ));
                 ui.radio_value(&mut s.container, Container::Mkv, "MKV")
-                    .on_hover_text(tr!("Keeps the original streams in an MKV file.", "Mantém os streams originais em um arquivo MKV."));
+                    .on_hover_text(tr!(
+                        "Highest quality (4K/8K, AV1 or VP9) in an MKV file. Opens in VLC or IINA, not in QuickTime.",
+                        "Qualidade máxima (4K/8K, AV1 ou VP9) em arquivo MKV. Abre no VLC ou IINA, não no QuickTime."
+                    ));
                 ui.radio_value(&mut s.container, Container::Auto, "Original")
-                    .on_hover_text(tr!("Whatever the site serves, often .webm on YouTube.", "O que o site fornecer, geralmente .webm no YouTube."));
+                    .on_hover_text(tr!(
+                        "Whatever the site serves (often .webm on YouTube). Doesn't open in QuickTime either.",
+                        "O que o site fornecer (geralmente .webm no YouTube). Também não abre no QuickTime."
+                    ));
             });
             ui.end_row();
 
