@@ -176,7 +176,8 @@ fita/
 - [ ] **Windows:** static CRT (`-C target-feature=+crt-static`) so no VC++ redistributable is needed → `fita-<ver>-windows-x64.exe` (+ arm64)
 - [ ] **macOS:** separate arm64 and x64 builds, each wrapped in a `.app` (`cargo-bundle` or a small xtask script) → `fita-<ver>-macos-arm64.zip` / `-x64.zip`. A universal binary would carry both architectures' embedded ffmpeg (~200 MB)
 - [ ] **Linux:** build on an older Ubuntu (e.g. 20.04 container) so it runs on older glibc versions → `fita-<ver>-linux-x64` (a plain binary; optionally also an AppImage)
-- [ ] GitHub Actions matrix (windows-latest, macos-latest, ubuntu) → upload to GitHub Releases
+- [x] GitHub Actions (`.github/workflows/release.yml`): a `v*` tag builds macOS arm64/x64, Windows x64, Linux x64 (ubuntu-22.04), packages with `scripts/package.sh` and publishes a GitHub Release with `THIRD_PARTY_NOTICES.md`
+- [ ] Windows/Linux arm64 builds in CI
 - [ ] Ship third-party licenses (ffmpeg GPL + source link, yt-dlp Unlicense + its `THIRD_PARTY_LICENSES.txt`, QuickJS-NG MIT, Geist fonts OFL) in an "About" screen and next to the download
 - [ ] Smoke test each build on a clean VM with nothing installed
 - [ ] Code signing: Apple Developer ID + notarization; Windows certificate (optional at first)

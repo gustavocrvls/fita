@@ -3,3 +3,4 @@
 !/vendor/.gitkeep
 /fita-data
 .DS_Store
+/dist
