@@ -518,11 +518,8 @@ impl App {
         ui.add_space(top_space);
         ui.horizontal(|ui| {
             ui.add_space(lights_inset);
-            ui.label(theme::title("fita", 20.0));
-            ui.add_space(4.0);
-            ui.label(
-                theme::caps(tr!("video downloader", "baixador de vídeos")).color(theme::faint()),
-            );
+            // Keeps the row as tall as the traffic lights, with no label in it.
+            ui.allocate_space(egui::vec2(0.0, 28.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 22.0;
                 if theme::tab(
