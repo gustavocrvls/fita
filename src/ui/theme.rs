@@ -200,17 +200,11 @@ pub fn card(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
         });
 }
 
-/// `01  DOWNLOADS ──────────── [right]`: a marker (index or count), the
-/// title, a hairline, and optional widgets on the right.
-pub fn section(
-    ui: &mut egui::Ui,
-    marker: &str,
-    title: &str,
-    add_right: impl FnOnce(&mut egui::Ui),
-) {
+/// `DOWNLOADS ──────────── [right]`: the title, a hairline, and optional
+/// widgets on the right.
+pub fn section(ui: &mut egui::Ui, title: &str, add_right: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(6.0);
     ui.horizontal(|ui| {
-        ui.label(meta(marker).color(FAINT));
         ui.label(
             RichText::new(title.to_uppercase())
                 .family(mono_medium())
@@ -262,8 +256,8 @@ pub fn chip(text: impl Into<String>) -> RichText {
     RichText::new(text).family(FontFamily::Monospace).size(12.5)
 }
 
-/// Header tab: `01 BAIXAR` with an accent underline when selected.
-pub fn tab(ui: &mut egui::Ui, selected: bool, index: usize, label: &str) -> egui::Response {
+/// Header tab: `BAIXAR` with an accent underline when selected.
+pub fn tab(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
     let color = if selected { TEXT } else { MUTED };
     let mut job = egui::text::LayoutJob::default();
     let format = |family: FontFamily, color: Color32| egui::TextFormat {
@@ -272,11 +266,6 @@ pub fn tab(ui: &mut egui::Ui, selected: bool, index: usize, label: &str) -> egui
         extra_letter_spacing: 1.0,
         ..Default::default()
     };
-    job.append(
-        &format!("{index:02} "),
-        0.0,
-        format(FontFamily::Monospace, if selected { ACCENT } else { FAINT }),
-    );
     job.append(&label.to_uppercase(), 0.0, format(mono_medium(), color));
     let response = ui.add(egui::Label::new(job).sense(egui::Sense::click()));
     let rect = response.rect;

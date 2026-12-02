@@ -30,46 +30,41 @@ pub fn show(
 ) -> Vec<Action> {
     let mut actions = Vec::new();
 
-    theme::section(
-        ui,
-        &format!("{:02}", entries.len()),
-        tr!("History", "Histórico"),
-        |ui| {
-            if !entries.is_empty() {
-                if *confirm_clear {
-                    if ui.add(theme::button(tr!("Cancel", "Cancelar"))).clicked() {
-                        *confirm_clear = false;
-                    }
-                    if ui
-                        .add(
-                            theme::button(tr!("Yes, clear", "Sim, limpar"))
-                                .stroke(egui::Stroke::new(1.0, theme::ERROR)),
-                        )
-                        .clicked()
-                    {
-                        actions.push(Action::Clear);
-                        *confirm_clear = false;
-                    }
-                    ui.label(meta(tr!(
-                        "Clear the whole history? Files stay where they are.",
-                        "Limpar todo o histórico? Os arquivos continuam onde estão."
-                    )));
-                } else if ui
-                    .add(theme::button(tr!("Clear history", "Limpar histórico")))
+    theme::section(ui, tr!("History", "Histórico"), |ui| {
+        if !entries.is_empty() {
+            if *confirm_clear {
+                if ui.add(theme::button(tr!("Cancel", "Cancelar"))).clicked() {
+                    *confirm_clear = false;
+                }
+                if ui
+                    .add(
+                        theme::button(tr!("Yes, clear", "Sim, limpar"))
+                            .stroke(egui::Stroke::new(1.0, theme::ERROR)),
+                    )
                     .clicked()
                 {
-                    *confirm_clear = true;
+                    actions.push(Action::Clear);
+                    *confirm_clear = false;
                 }
+                ui.label(meta(tr!(
+                    "Clear the whole history? Files stay where they are.",
+                    "Limpar todo o histórico? Os arquivos continuam onde estão."
+                )));
+            } else if ui
+                .add(theme::button(tr!("Clear history", "Limpar histórico")))
+                .clicked()
+            {
+                *confirm_clear = true;
             }
-            theme::text_field(
-                ui,
-                egui::TextEdit::singleline(filter)
-                    .hint_text(tr!("Search…", "Buscar…"))
-                    .font(egui::TextStyle::Monospace)
-                    .desired_width(200.0),
-            );
-        },
-    );
+        }
+        theme::text_field(
+            ui,
+            egui::TextEdit::singleline(filter)
+                .hint_text(tr!("Search…", "Buscar…"))
+                .font(egui::TextStyle::Monospace)
+                .desired_width(200.0),
+        );
+    });
     ui.add_space(4.0);
 
     if entries.is_empty() {

@@ -103,7 +103,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
     let mut actions = Vec::new();
     let s = p.settings;
 
-    section(ui, 1, "Downloads", |ui| {
+    section(ui, "Downloads", |ui| {
         grid(ui, "settings_downloads", |ui| {
             ui.label(theme::caps(tr!("Save to", "Salvar em")));
             ui.horizontal(|ui| {
@@ -176,7 +176,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, 2, "Extras", |ui| {
+    section(ui, "Extras", |ui| {
         grid(ui, "settings_extras", |ui| {
             ui.label(theme::caps(tr!("Subtitles", "Legendas")));
             ui.horizontal(|ui| {
@@ -221,7 +221,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, 3, tr!("Music", "Música"), |ui| {
+    section(ui, tr!("Music", "Música"), |ui| {
         grid(ui, "settings_music", |ui| {
             ui.label(theme::caps(tr!("Audio format", "Formato do áudio")));
             ui.horizontal(|ui| {
@@ -279,7 +279,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         )));
     });
 
-    section(ui, 4, tr!("Network", "Rede"), |ui| {
+    section(ui, tr!("Network", "Rede"), |ui| {
         grid(ui, "settings_network", |ui| {
             ui.label(theme::caps(tr!("Sign-in cookies", "Cookies de login")));
             ui.vertical(|ui| {
@@ -324,7 +324,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, 5, tr!("Language", "Idioma"), |ui| {
+    section(ui, tr!("Language", "Idioma"), |ui| {
         ui.horizontal(|ui| {
             ui.radio_value(
                 &mut s.language,
@@ -336,7 +336,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, 6, "yt-dlp", |ui| {
+    section(ui, "yt-dlp", |ui| {
         ui.horizontal(|ui| {
             ui.label(format!(
                 "{} {} ({})",
@@ -394,7 +394,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, 7, tr!("Storage", "Armazenamento"), |ui| {
+    section(ui, tr!("Storage", "Armazenamento"), |ui| {
         ui.horizontal(|ui| {
             ui.label(theme::caps(tr!(
                 "Settings and history:",
@@ -421,9 +421,9 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
     actions
 }
 
-fn section(ui: &mut egui::Ui, index: usize, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+fn section(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
     ui.add_space(6.0);
-    theme::section(ui, &format!("{index:02}"), title, |_| {});
+    theme::section(ui, title, |_| {});
     card(ui, add_contents);
 }
 

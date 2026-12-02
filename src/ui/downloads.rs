@@ -112,7 +112,7 @@ pub fn show(ui: &mut egui::Ui, items: &[Item]) -> Vec<Action> {
         return actions;
     }
 
-    theme::section(ui, &format!("{:02}", items.len()), "Downloads", |ui| {
+    theme::section(ui, "Downloads", |ui| {
         if items.iter().any(|i| !i.is_active())
             && ui
                 .add(theme::button(tr!("Clear finished", "Limpar concluídos")))

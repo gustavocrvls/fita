@@ -523,15 +523,13 @@ impl App {
                 if theme::tab(
                     ui,
                     self.tab == Tab::Settings,
-                    3,
                     tr!("Settings", "Configurações"),
                 )
                 .clicked()
                 {
                     self.tab = Tab::Settings;
                 }
-                if theme::tab(ui, self.tab == Tab::History, 2, tr!("History", "Histórico"))
-                    .clicked()
+                if theme::tab(ui, self.tab == Tab::History, tr!("History", "Histórico")).clicked()
                 {
                     self.tab = Tab::History;
                 }
@@ -541,7 +539,7 @@ impl App {
                 } else {
                     tr!("Download", "Baixar").into()
                 };
-                if theme::tab(ui, self.tab == Tab::Download, 1, &label).clicked() {
+                if theme::tab(ui, self.tab == Tab::Download, &label).clicked() {
                     self.tab = Tab::Download;
                 }
             });
