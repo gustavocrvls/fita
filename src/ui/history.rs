@@ -61,7 +61,8 @@ pub fn show(
                     *confirm_clear = true;
                 }
             }
-            ui.add(
+            theme::text_field(
+                ui,
                 egui::TextEdit::singleline(filter)
                     .hint_text(tr!("Search…", "Buscar…"))
                     .font(egui::TextStyle::Monospace)

@@ -154,7 +154,8 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
 
             ui.label(theme::caps(tr!("File names", "Nomes dos arquivos")));
             ui.horizontal(|ui| {
-                ui.add(
+                theme::text_field(
+                    ui,
                     egui::TextEdit::singleline(&mut s.filename_template)
                         .desired_width(300.0)
                         .font(egui::TextStyle::Monospace),
@@ -193,7 +194,8 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                     });
                 ui.add_enabled_ui(s.subtitles != Subtitles::Off, |ui| {
                     ui.label(theme::caps(tr!("languages", "idiomas")));
-                    ui.add(
+                    theme::text_field(
+                        ui,
                         egui::TextEdit::singleline(&mut s.subtitle_langs)
                             .desired_width(120.0)
                             .hint_text("en.*,pt.*"),
@@ -256,7 +258,8 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             ui.label(theme::caps(tr!("File names", "Nomes dos arquivos")));
             ui.add_enabled_ui(s.music_tags, |ui| {
                 ui.horizontal(|ui| {
-                    ui.add(
+                    theme::text_field(
+                        ui,
                         egui::TextEdit::singleline(&mut s.music_template)
                             .desired_width(440.0)
                             .font(egui::TextStyle::Monospace),
@@ -308,7 +311,8 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             ui.end_row();
 
             ui.label(theme::caps("Proxy"));
-            ui.add(
+            theme::text_field(
+                ui,
                 egui::TextEdit::singleline(&mut s.proxy)
                     .desired_width(300.0)
                     .hint_text(tr!(

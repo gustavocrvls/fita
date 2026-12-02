@@ -321,3 +321,19 @@ pub fn row_label(ui: &mut egui::Ui, text: &str, width: f32) {
         egui::Label::new(caps(text)).halign(egui::Align::Min),
     );
 }
+
+/// Adds a text field with an accent outline while focused. (egui outlines
+/// focused fields with `selection.stroke`, which is dark here because it is
+/// also the text color on accent-filled chips.)
+pub fn text_field(ui: &mut egui::Ui, field: egui::TextEdit<'_>) -> egui::Response {
+    let response = ui.add(field);
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            response.rect,
+            RADIUS,
+            Stroke::new(1.0, ACCENT),
+            egui::StrokeKind::Inside,
+        );
+    }
+    response
+}

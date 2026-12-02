@@ -102,6 +102,8 @@ pub struct App {
     notice: Option<String>,
     history_filter: String,
     confirm_clear_history: bool,
+    /// Last frame's header height: the area that drags the window.
+    header_height: f32,
 
     #[cfg(debug_assertions)]
     dev: Option<crate::dev::Dev>,
@@ -140,6 +142,7 @@ impl App {
             notice: None,
             history_filter: String::new(),
             confirm_clear_history: false,
+            header_height: 60.0,
             #[cfg(debug_assertions)]
             dev: crate::dev::Dev::from_env(),
         };
@@ -480,8 +483,36 @@ impl App {
     // ---- drawing -------------------------------------------------------
 
     fn header(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(14.0);
+        // The header is the title bar: its background (registered first, so
+        // every widget on top still gets clicks) moves and zooms the window.
+        let area = egui::Rect::from_min_size(
+            ui.max_rect().min,
+            egui::vec2(ui.max_rect().width(), self.header_height),
+        );
+        let background = ui.interact(
+            area,
+            ui.scope_id().with("titlebar"),
+            egui::Sense::click_and_drag(),
+        );
+        if background.drag_started_by(egui::PointerButton::Primary) {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+        }
+        if background.double_clicked() {
+            let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+        }
+        let top = ui.cursor().top();
+
+        // macOS: the first row shares the title bar with the traffic lights
+        // (centered ~14 pt from the top, ending ~70 pt from the left).
+        #[cfg(target_os = "macos")]
+        let (top_space, lights_inset) = (3.0, 58.0);
+        #[cfg(not(target_os = "macos"))]
+        let (top_space, lights_inset) = (14.0, 0.0);
+        ui.add_space(top_space);
         ui.horizontal(|ui| {
+            ui.add_space(lights_inset);
             ui.label(theme::title("baixavideo", 20.0));
             ui.add_space(4.0);
             ui.label(
@@ -520,12 +551,14 @@ impl App {
             self.url_bar(ui);
             ui.add_space(14.0);
         }
+        self.header_height = ui.cursor().top() - top;
     }
 
     fn url_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             let button_width = 110.0;
-            let response = ui.add(
+            let response = theme::text_field(
+                ui,
                 egui::TextEdit::singleline(&mut self.url)
                     .hint_text(tr!(
                         "Paste a video or playlist link…",

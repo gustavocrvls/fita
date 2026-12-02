@@ -20,6 +20,17 @@ fn main() -> eframe::Result {
             .with_min_inner_size([600.0, 400.0]),
         ..Default::default()
     };
+    // macOS: the header doubles as the title bar (content under a transparent
+    // title bar, traffic lights kept). See `App::header`.
+    #[cfg(target_os = "macos")]
+    let options = eframe::NativeOptions {
+        viewport: options
+            .viewport
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false),
+        ..options
+    };
 
     eframe::run_native(
         "baixavideo",
