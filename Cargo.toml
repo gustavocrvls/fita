@@ -1,0 +1,20 @@
+[package]
+name = "baixavideo"
+version = "0.1.0"
+edition = "2021"
+description = "Standalone cross-platform video downloader powered by yt-dlp"
+license = "MIT"
+publish = false
+
+[dependencies]
+eframe = "0.38"
+
+[workspace]
+members = [".", "xtask"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

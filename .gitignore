@@ -1,0 +1,5 @@
+/target
+/vendor/*
+!/vendor/.gitkeep
+/baixavideo-data
+.DS_Store

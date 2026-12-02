@@ -1,0 +1,6 @@
+[alias]
+xtask = "run --package xtask --"
+
+# Link the C runtime statically so the .exe needs no VC++ redistributable.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
