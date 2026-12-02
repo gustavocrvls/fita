@@ -8,6 +8,7 @@
 use std::{env, fmt::Write as _, fs, path::PathBuf};
 
 fn main() {
+    windows_icon();
     let target = env::var("TARGET").unwrap();
     let profile = env::var("PROFILE").unwrap();
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
@@ -59,4 +60,17 @@ fn main() {
     }
     code.push(']');
     fs::write(out_dir.join("bundle.rs"), code).unwrap();
+}
+
+/// The `.exe` icon (Explorer, taskbar pins). Needs Windows' resource
+/// compiler, so only when building on Windows for Windows.
+fn windows_icon() {
+    println!("cargo:rerun-if-changed=assets/icon/fita.ico");
+    #[cfg(windows)]
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        winresource::WindowsResource::new()
+            .set_icon("assets/icon/fita.ico")
+            .compile()
+            .expect("embedding the Windows icon");
+    }
 }

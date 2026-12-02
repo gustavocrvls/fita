@@ -17,7 +17,13 @@ fn main() -> eframe::Result {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Fita")
             .with_inner_size(size)
-            .with_min_inner_size([600.0, 400.0]),
+            .with_min_inner_size([600.0, 400.0])
+            // Taskbar/window icon (the macOS .app and Windows .exe carry their
+            // own: assets/icon/fita.icns, fita.ico).
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon/fita-256.png"))
+                    .expect("bundled icon is a valid PNG"),
+            ),
         ..Default::default()
     };
     // macOS: the header doubles as the title bar (content under a transparent

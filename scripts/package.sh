@@ -32,6 +32,7 @@ case "$triple" in
     app="$work/Fita.app"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp "$bin_dir/fita" "$app/Contents/MacOS/fita"
+    cp "$root/assets/icon/fita.icns" "$app/Contents/Resources/fita.icns"
     sed "s/@VERSION@/$version/g" "$root/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
     # Not notarized yet; an ad-hoc signature still turns "the app is damaged"
     # into the normal "unidentified developer" prompt.

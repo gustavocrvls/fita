@@ -10,6 +10,8 @@
     <string>fita</string>
     <key>CFBundleIdentifier</key>
     <string>io.github.gustavocrvls.fita</string>
+    <key>CFBundleIconFile</key>
+    <string>fita</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
