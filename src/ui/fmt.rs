@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use baixavideo::tr;
+
 pub fn bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = n as f64;
@@ -52,12 +54,32 @@ pub fn path(p: &Path) -> String {
 pub fn ago(now: u64, then: u64) -> String {
     let secs = now.saturating_sub(then);
     match secs {
-        0..60 => "just now".into(),
-        60..3600 => format!("{} min ago", secs / 60),
-        3600..86_400 => format!("{} h ago", secs / 3600),
-        86_400..172_800 => "yesterday".into(),
-        172_800..604_800 => format!("{} days ago", secs / 86_400),
+        0..60 => tr!("just now", "agora mesmo").into(),
+        60..3600 => tr!(
+            format!("{} min ago", secs / 60),
+            format!("há {} min", secs / 60)
+        ),
+        3600..86_400 => tr!(
+            format!("{} h ago", secs / 3600),
+            format!("há {} h", secs / 3600)
+        ),
+        86_400..172_800 => tr!("yesterday", "ontem").into(),
+        172_800..604_800 => tr!(
+            format!("{} days ago", secs / 86_400),
+            format!("há {} dias", secs / 86_400)
+        ),
         _ => date(then),
+    }
+}
+
+/// Translates a stored `FormatPreset::label()` ("Best", "720p", "format 137").
+pub fn preset_label(label: &str) -> String {
+    match label {
+        "Best" => tr!("Best", "Melhor").into(),
+        _ => match label.strip_prefix("format ") {
+            Some(id) => tr!(format!("format {id}"), format!("formato {id}")),
+            None => label.into(),
+        },
     }
 }
 
@@ -73,7 +95,10 @@ pub fn date(unix: u64) -> String {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
-    format!("{year:04}-{month:02}-{day:02}")
+    tr!(
+        format!("{year:04}-{month:02}-{day:02}"),
+        format!("{day:02}/{month:02}/{year:04}")
+    )
 }
 
 #[cfg(test)]

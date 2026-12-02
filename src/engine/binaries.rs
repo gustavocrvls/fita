@@ -73,14 +73,35 @@ impl Binaries {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug)]
 pub enum BinariesError {
-    #[error("could not unpack {name}: {message}")]
     Unpack { name: &'static str, message: String },
-    #[error("{name} is corrupted (checksum mismatch)")]
     Checksum { name: &'static str },
-    #[error("yt-dlp was not found (not bundled and not on PATH)")]
     NotFound,
+}
+
+impl std::error::Error for BinariesError {}
+
+impl std::fmt::Display for BinariesError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use crate::tr;
+        let text = match self {
+            Self::Unpack { name, message } => tr!(
+                format!("could not unpack {name}: {message}"),
+                format!("não foi possível extrair {name}: {message}")
+            ),
+            Self::Checksum { name } => tr!(
+                format!("{name} is corrupted (checksum mismatch)"),
+                format!("{name} está corrompido (checksum não confere)")
+            ),
+            Self::NotFound => tr!(
+                "yt-dlp was not found (not bundled and not on PATH)",
+                "o yt-dlp não foi encontrado (nem embutido, nem no PATH)"
+            )
+            .to_string(),
+        };
+        f.write_str(&text)
+    }
 }
 
 /// Makes the programs ready to run and returns their paths.

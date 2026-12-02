@@ -13,6 +13,7 @@ use baixavideo::engine::{
     update,
     ytdlp::{self, DownloadEvent, DownloadOptions, FormatPreset, MediaInfo, YtDlpError},
 };
+use baixavideo::{i18n, tr};
 use eframe::egui;
 
 use crate::{
@@ -104,6 +105,7 @@ impl App {
 
         let data_dir = paths::data_dir();
         let settings = Settings::load(&data_dir);
+        i18n::set(settings.language);
         let (tx, events) = mpsc::channel();
         let app = Self {
             ctx: cc.egui_ctx.clone(),
@@ -347,11 +349,14 @@ impl App {
                     Ok(()) => {
                         self.engine = Engine::Preparing;
                         self.prepare_engine();
-                        UpdateStatus::Done("Using the bundled version.".into())
+                        UpdateStatus::Done(
+                            tr!("Using the bundled version.", "Usando a versão embutida.").into(),
+                        )
                     }
-                    Err(e) => {
-                        UpdateStatus::Failed(format!("Couldn't remove the updated copy: {e}"))
-                    }
+                    Err(e) => UpdateStatus::Failed(tr!(
+                        format!("Couldn't remove the updated copy: {e}"),
+                        format!("Não foi possível remover a cópia atualizada: {e}")
+                    )),
                 };
             }
         }
@@ -382,6 +387,9 @@ impl App {
     }
 
     fn save_settings_if_changed(&mut self) {
+        if self.settings.language != self.saved_settings.language {
+            i18n::set(self.settings.language);
+        }
         if self.settings != self.saved_settings && self.settings.save(&self.data_dir).is_ok() {
             self.saved_settings = self.settings.clone();
         }
@@ -422,15 +430,19 @@ impl App {
         ui.add_space(10.0);
         ui.horizontal(|ui| {
             ui.heading("baixavideo");
-            ui.weak("video downloader");
+            ui.weak(tr!("video downloader", "baixador de vídeos"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.selectable_value(&mut self.tab, Tab::Settings, "Settings");
-                ui.selectable_value(&mut self.tab, Tab::History, "History");
+                ui.selectable_value(
+                    &mut self.tab,
+                    Tab::Settings,
+                    tr!("Settings", "Configurações"),
+                );
+                ui.selectable_value(&mut self.tab, Tab::History, tr!("History", "Histórico"));
                 let active = self.downloads.iter().filter(|i| i.is_active()).count();
                 let label = if active > 0 {
-                    format!("Download ({active})")
+                    tr!(format!("Download ({active})"), format!("Baixar ({active})"))
                 } else {
-                    "Download".into()
+                    tr!("Download", "Baixar").into()
                 };
                 ui.selectable_value(&mut self.tab, Tab::Download, label);
             });
@@ -446,7 +458,10 @@ impl App {
             let button_width = 96.0;
             let response = ui.add(
                 egui::TextEdit::singleline(&mut self.url)
-                    .hint_text("Paste a video or playlist link…")
+                    .hint_text(tr!(
+                        "Paste a video or playlist link…",
+                        "Cole o link de um vídeo ou playlist…"
+                    ))
                     .font(egui::TextStyle::Body)
                     .margin(egui::vec2(8.0, 6.0))
                     .desired_width(
@@ -463,7 +478,8 @@ impl App {
             let clicked = ui
                 .add_enabled(
                     !self.url.trim().is_empty(),
-                    egui::Button::new("Look up").min_size(egui::vec2(button_width, 30.0)),
+                    egui::Button::new(tr!("Look up", "Buscar"))
+                        .min_size(egui::vec2(button_width, 30.0)),
                 )
                 .clicked();
             if pasted || entered || clicked {
@@ -476,7 +492,10 @@ impl App {
         ui.horizontal(|ui| match &self.engine {
             Engine::Preparing => {
                 ui.spinner();
-                ui.label("Preparing the downloader… (the first launch can take up to a minute)");
+                ui.label(tr!(
+                    "Preparing the downloader… (the first launch can take up to a minute)",
+                    "Preparando o downloader… (a primeira abertura pode levar até um minuto)"
+                ));
             }
             Engine::Ready {
                 bins,
@@ -487,7 +506,7 @@ impl App {
                     "yt-dlp {}{} · ffmpeg {} · QuickJS {}{}",
                     yt_dlp_version.as_deref().unwrap_or("?"),
                     if bins.yt_dlp_override.is_some() {
-                        " (updated)"
+                        tr!(" (updated)", " (atualizado)")
                     } else {
                         ""
                     },
@@ -496,7 +515,7 @@ impl App {
                     if bins.is_bundled() {
                         ""
                     } else {
-                        " · using tools from PATH"
+                        tr!(" · using tools from PATH", " · usando ferramentas do PATH")
                     },
                 ));
                 let running = self.downloads.iter().filter(|i| i.is_running()).count();
@@ -507,14 +526,20 @@ impl App {
                     .count();
                 if running + queued > 0 {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.weak(format!("{running} downloading · {queued} queued"));
+                        ui.weak(tr!(
+                            format!("{running} downloading · {queued} queued"),
+                            format!("{running} baixando · {queued} na fila")
+                        ));
                     });
                 }
             }
             Engine::Failed(message) => {
                 ui.colored_label(
                     ui.visuals().error_fg_color,
-                    format!("Downloader unavailable: {message}"),
+                    tr!(
+                        format!("Downloader unavailable: {message}"),
+                        format!("Downloader indisponível: {message}")
+                    ),
                 );
             }
         });
@@ -649,11 +674,15 @@ impl eframe::App for App {
                         Ok(update::Outcome::Installed(version)) => {
                             self.engine = Engine::Preparing;
                             self.prepare_engine();
-                            UpdateStatus::Done(format!("Updated to {version}."))
+                            UpdateStatus::Done(tr!(
+                                format!("Updated to {version}."),
+                                format!("Atualizado para {version}.")
+                            ))
                         }
-                        Ok(update::Outcome::AlreadyLatest(version)) => {
-                            UpdateStatus::Done(format!("You have the latest version ({version})."))
-                        }
+                        Ok(update::Outcome::AlreadyLatest(version)) => UpdateStatus::Done(tr!(
+                            format!("You have the latest version ({version})."),
+                            format!("Você já tem a versão mais recente ({version}).")
+                        )),
                         Err(e) => UpdateStatus::Failed(e.to_string()),
                     };
                 }

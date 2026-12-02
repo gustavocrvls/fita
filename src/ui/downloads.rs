@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use baixavideo::engine::ytdlp::{DownloadEvent, DownloadHandle, DownloadOptions, Progress};
+use baixavideo::tr;
 use eframe::egui::{self, RichText};
 
 use super::{card, fmt};
@@ -111,7 +112,11 @@ pub fn show(ui: &mut egui::Ui, items: &[Item]) -> Vec<Action> {
     ui.horizontal(|ui| {
         ui.heading("Downloads");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if items.iter().any(|i| !i.is_active()) && ui.small_button("Clear finished").clicked() {
+            if items.iter().any(|i| !i.is_active())
+                && ui
+                    .small_button(tr!("Clear finished", "Limpar concluídos"))
+                    .clicked()
+            {
                 actions.push(Action::ClearFinished);
             }
         });
@@ -128,33 +133,36 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
     egui::Sides::new().shrink_left().show(
         ui,
         |ui| {
-            ui.weak(item.options.preset.label());
+            ui.weak(fmt::preset_label(&item.options.preset.label()));
             ui.add(egui::Label::new(RichText::new(&item.title).strong()).truncate());
         },
         |ui| match &item.status {
             Status::Queued | Status::Starting | Status::Downloading | Status::PostProcessing(_) => {
-                if ui.button("Cancel").clicked() {
+                if ui.button(tr!("Cancel", "Cancelar")).clicked() {
                     actions.push(Action::Cancel(item.id));
                 }
             }
             Status::Finished(file) => {
-                if ui.button("Remove").clicked() {
+                if ui.button(tr!("Remove", "Remover")).clicked() {
                     actions.push(Action::Remove(item.id));
                 }
                 if let Some(file) = file {
-                    if ui.button("Show in folder").clicked() {
+                    if ui
+                        .button(tr!("Show in folder", "Mostrar na pasta"))
+                        .clicked()
+                    {
                         actions.push(Action::Reveal(file.clone()));
                     }
-                    if ui.button("Open").clicked() {
+                    if ui.button(tr!("Open", "Abrir")).clicked() {
                         actions.push(Action::Open(file.clone()));
                     }
                 }
             }
             Status::Failed(_) | Status::Cancelled => {
-                if ui.button("Remove").clicked() {
+                if ui.button(tr!("Remove", "Remover")).clicked() {
                     actions.push(Action::Remove(item.id));
                 }
-                if ui.button("Retry").clicked() {
+                if ui.button(tr!("Retry", "Tentar de novo")).clicked() {
                     actions.push(Action::Retry(item.id));
                 }
             }
@@ -164,7 +172,7 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
     match &item.status {
         Status::Queued => {
             ui.add(egui::ProgressBar::new(0.0).desired_height(6.0));
-            ui.weak("Waiting in queue…");
+            ui.weak(tr!("Waiting in queue…", "Aguardando na fila…"));
         }
         Status::Starting => {
             ui.add(
@@ -172,7 +180,7 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
                     .desired_height(6.0)
                     .animate(true),
             );
-            ui.weak("Starting…");
+            ui.weak(tr!("Starting…", "Iniciando…"));
         }
         Status::Downloading => {
             let p = item.progress.clone().unwrap_or_default();
@@ -186,10 +194,10 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
                     .animate(true),
             );
             ui.weak(match step.as_str() {
-                "Merger" => "Merging video and audio…",
-                "ExtractAudio" => "Converting audio…",
-                "MoveFiles" => "Finishing…",
-                _ => "Processing…",
+                "Merger" => tr!("Merging video and audio…", "Juntando vídeo e áudio…"),
+                "ExtractAudio" => tr!("Converting audio…", "Convertendo áudio…"),
+                "MoveFiles" => tr!("Finishing…", "Finalizando…"),
+                _ => tr!("Processing…", "Processando…"),
             });
         }
         Status::Finished(file) => {
@@ -197,9 +205,9 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
                 .as_deref()
                 .and_then(|f| f.file_name())
                 .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "Done".into());
+                .unwrap_or_else(|| tr!("Done", "Concluído").into());
             ui.horizontal(|ui| {
-                ui.colored_label(egui::Color32::from_rgb(90, 190, 110), "Saved");
+                ui.colored_label(egui::Color32::from_rgb(90, 190, 110), tr!("Saved", "Salvo"));
                 ui.add(egui::Label::new(RichText::new(name).weak()).truncate());
             });
         }
@@ -207,7 +215,7 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
             ui.colored_label(ui.visuals().error_fg_color, message);
         }
         Status::Cancelled => {
-            ui.weak("Cancelled");
+            ui.weak(tr!("Cancelled", "Cancelado"));
         }
     }
 }
@@ -219,12 +227,17 @@ fn progress_text(p: &Progress, part: u32) -> String {
         parts.push(format!("{:.0}%", f * 100.0));
     }
     match (p.downloaded_bytes, p.total_bytes) {
-        (Some(d), Some(t)) => parts.push(format!(
-            "{} of {}{}",
-            fmt::bytes(d),
-            if p.total_is_estimate { "~" } else { "" },
-            fmt::bytes(t)
-        )),
+        (Some(d), Some(t)) => {
+            let total = format!(
+                "{}{}",
+                if p.total_is_estimate { "~" } else { "" },
+                fmt::bytes(t)
+            );
+            parts.push(tr!(
+                format!("{} of {total}", fmt::bytes(d)),
+                format!("{} de {total}", fmt::bytes(d))
+            ));
+        }
         (Some(d), None) => parts.push(fmt::bytes(d)),
         _ => {}
     }
@@ -232,13 +245,14 @@ fn progress_text(p: &Progress, part: u32) -> String {
         parts.push(fmt::speed(s));
     }
     if let Some(eta) = p.eta {
-        parts.push(format!("{} left", fmt::duration(eta as f64)));
+        let eta = fmt::duration(eta as f64);
+        parts.push(tr!(format!("{eta} left"), format!("faltam {eta}")));
     }
     if part > 1 {
-        parts.push(format!("part {part}"));
+        parts.push(tr!(format!("part {part}"), format!("parte {part}")));
     }
     if parts.is_empty() {
-        "Downloading…".into()
+        tr!("Downloading…", "Baixando…").into()
     } else {
         parts.join("  ·  ")
     }

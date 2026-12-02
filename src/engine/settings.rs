@@ -54,6 +54,7 @@ pub struct Settings {
     pub cookies_from_browser: Option<String>,
     /// Empty: no proxy.
     pub proxy: String,
+    pub language: crate::i18n::Language,
 }
 
 impl Default for Settings {
@@ -70,6 +71,7 @@ impl Default for Settings {
             embed_thumbnail: true,
             cookies_from_browser: None,
             proxy: String::new(),
+            language: crate::i18n::Language::Auto,
         }
     }
 }

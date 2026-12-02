@@ -103,7 +103,6 @@ baixavideo/
 │   │   ├── settings.rs       # M3 (settings.json)
 │   │   ├── history.rs        # M3 (history.json)
 │   │   └── update.rs         # M3 (optional yt-dlp update)
-│   └── i18n/                 # pt-BR + en strings
 ├── examples/probe.rs         # drive the engine from the terminal (info, download, cancel)
 ├── xtask/                    # cargo xtask fetch-binaries (manifest.rs pins versions + hashes)
 ├── vendor/<target-triple>/   # yt-dlp.zip, ffmpeg.gz, ffprobe.gz, qjs.gz, bundle.tsv (git-ignored)
@@ -157,7 +156,7 @@ baixavideo/
 - [ ] Clear error messages (unsupported URL, private video, geo-blocked, needs login, no network)
 - [ ] Light/dark theme following the OS (`eframe` reports the system theme)
 - [ ] Bundle a font that covers accents and CJK/emoji in video titles. egui's default font doesn't cover everything
-- [ ] i18n: Portuguese (pt-BR) + English
+- [x] i18n: Portuguese (pt-BR) + English. `tr!("en", "pt")` next to each string (`src/i18n.rs`), including engine error messages. Settings → Language: Automatic (Portuguese if it is anywhere in the system's language list), Português, English
 - [ ] System notification when a download finishes
 - [ ] Window/taskbar icon, Windows `.exe` icon via `build.rs` (`winres`)
 

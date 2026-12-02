@@ -14,6 +14,8 @@ use std::{
 
 use sha2::{Digest, Sha256};
 
+use crate::tr;
+
 use super::{binaries::Binaries, hex};
 
 const RELEASES: &str = "https://github.com/yt-dlp/yt-dlp/releases";
@@ -42,16 +44,38 @@ pub enum Outcome {
     Installed(String),
 }
 
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone)]
 pub enum UpdateError {
-    #[error("Updates aren't available for this platform.")]
     Unsupported,
-    #[error("Couldn't reach GitHub: {0}")]
     Network(String),
-    #[error("The download didn't match its published checksum.")]
     Checksum,
-    #[error("{0}")]
+    /// Already translated.
     Other(String),
+}
+
+impl std::error::Error for UpdateError {}
+
+impl std::fmt::Display for UpdateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = match self {
+            Self::Unsupported => tr!(
+                "Updates aren't available for this platform.",
+                "Atualizações não estão disponíveis para esta plataforma."
+            )
+            .to_string(),
+            Self::Network(e) => tr!(
+                format!("Couldn't reach GitHub: {e}"),
+                format!("Não foi possível acessar o GitHub: {e}")
+            ),
+            Self::Checksum => tr!(
+                "The download didn't match its published checksum.",
+                "O download não confere com o checksum publicado."
+            )
+            .to_string(),
+            Self::Other(message) => message.clone(),
+        };
+        f.write_str(&text)
+    }
 }
 
 fn root(data_dir: &Path) -> PathBuf {
@@ -93,12 +117,25 @@ pub fn reset(data_dir: &Path) -> io::Result<()> {
 pub fn install_latest(data_dir: &Path, current: Option<&str>) -> Result<Outcome, UpdateError> {
     let asset = asset_name().ok_or(UpdateError::Unsupported)?;
 
-    let latest: serde_json::Value = serde_json::from_slice(&get(LATEST_API, 1 << 20)?)
-        .map_err(|e| UpdateError::Other(format!("Unexpected answer from GitHub: {e}")))?;
+    let latest: serde_json::Value =
+        serde_json::from_slice(&get(LATEST_API, 1 << 20)?).map_err(|e| {
+            UpdateError::Other(tr!(
+                format!("Unexpected answer from GitHub: {e}"),
+                format!("Resposta inesperada do GitHub: {e}")
+            ))
+        })?;
     let tag = latest["tag_name"]
         .as_str()
         .filter(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '.'))
-        .ok_or_else(|| UpdateError::Other("GitHub didn't say which version is latest.".into()))?
+        .ok_or_else(|| {
+            UpdateError::Other(
+                tr!(
+                    "GitHub didn't say which version is latest.",
+                    "O GitHub não informou qual é a versão mais recente."
+                )
+                .into(),
+            )
+        })?
         .to_string();
     if current == Some(tag.as_str()) {
         return Ok(Outcome::AlreadyLatest(tag));
@@ -115,15 +152,24 @@ pub fn install_latest(data_dir: &Path, current: Option<&str>) -> Result<Outcome,
             let (hash, name) = line.split_once(char::is_whitespace)?;
             (name.trim().trim_start_matches('*') == asset).then(|| hash.to_ascii_lowercase())
         })
-        .ok_or_else(|| UpdateError::Other(format!("No checksum published for {asset}.")))?;
+        .ok_or_else(|| {
+            UpdateError::Other(tr!(
+                format!("No checksum published for {asset}."),
+                format!("Nenhum checksum publicado para {asset}.")
+            ))
+        })?;
 
     let bytes = get(&format!("{RELEASES}/download/{tag}/{asset}"), 300 << 20)?;
     if hex(&Sha256::digest(&bytes)) != expected {
         return Err(UpdateError::Checksum);
     }
 
-    install_zip(data_dir, &tag, &bytes)
-        .map_err(|e| UpdateError::Other(format!("Couldn't install it: {e}")))?;
+    install_zip(data_dir, &tag, &bytes).map_err(|e| {
+        UpdateError::Other(tr!(
+            format!("Couldn't install it: {e}"),
+            format!("Não foi possível instalar: {e}")
+        ))
+    })?;
     Ok(Outcome::Installed(tag))
 }
 

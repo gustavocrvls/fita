@@ -1,5 +1,6 @@
 //! Integration with the desktop: folders, file dialogs, opening files.
 
+use baixavideo::tr;
 use std::{
     path::{Path, PathBuf},
     process::Command,
@@ -20,7 +21,7 @@ pub fn default_download_dir() -> PathBuf {
 /// Native "choose folder" dialog. Blocks until the user closes it.
 pub fn pick_folder(start: &Path) -> Option<PathBuf> {
     rfd::FileDialog::new()
-        .set_title("Save downloads to")
+        .set_title(tr!("Save downloads to", "Salvar downloads em"))
         .set_directory(start)
         .pick_folder()
 }

@@ -1,27 +1,70 @@
 //! Turning yt-dlp's error output into messages people can act on.
 
-#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+use std::fmt;
+
+use crate::tr;
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum YtDlpError {
-    #[error("This link isn't supported.")]
     UnsupportedUrl,
-    #[error("This video is private.")]
     Private,
-    #[error("This site asks you to sign in. Try importing cookies from your browser in Settings.")]
     LoginRequired,
-    #[error("This video isn't available in your country.")]
     GeoBlocked,
-    #[error("This video is unavailable.")]
     Unavailable,
-    #[error("Nothing was found at this link (page not found).")]
     NotFound,
-    #[error("Network error. Check your internet connection.")]
     Network,
-    #[error("{0}")]
+    /// yt-dlp's own message, untranslated.
     Other(String),
-    #[error("Could not start yt-dlp: {0}")]
     Spawn(String),
-    #[error("Could not read yt-dlp's output: {0}")]
     BadOutput(String),
+}
+
+impl std::error::Error for YtDlpError {}
+
+impl fmt::Display for YtDlpError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let text = match self {
+            Self::UnsupportedUrl => {
+                tr!("This link isn't supported.", "Este link não é suportado.").to_string()
+            }
+            Self::Private => tr!("This video is private.", "Este vídeo é privado.").to_string(),
+            Self::LoginRequired => tr!(
+                "This site asks you to sign in. Try using your browser's cookies in Settings.",
+                "Este site pede login. Tente usar os cookies do seu navegador em Configurações."
+            )
+            .to_string(),
+            Self::GeoBlocked => tr!(
+                "This video isn't available in your country.",
+                "Este vídeo não está disponível no seu país."
+            )
+            .to_string(),
+            Self::Unavailable => tr!(
+                "This video is unavailable.",
+                "Este vídeo não está disponível."
+            )
+            .to_string(),
+            Self::NotFound => tr!(
+                "Nothing was found at this link (page not found).",
+                "Nada foi encontrado neste link (página não encontrada)."
+            )
+            .to_string(),
+            Self::Network => tr!(
+                "Network error. Check your internet connection.",
+                "Erro de rede. Verifique sua conexão com a internet."
+            )
+            .to_string(),
+            Self::Other(message) => message.clone(),
+            Self::Spawn(e) => tr!(
+                format!("Could not start yt-dlp: {e}"),
+                format!("Não foi possível iniciar o yt-dlp: {e}")
+            ),
+            Self::BadOutput(e) => tr!(
+                format!("Could not read yt-dlp's output: {e}"),
+                format!("Não foi possível ler a saída do yt-dlp: {e}")
+            ),
+        };
+        f.write_str(&text)
+    }
 }
 
 /// Classifies yt-dlp's stderr, using its last `ERROR:` line.
@@ -31,7 +74,10 @@ pub fn classify(stderr: &str) -> YtDlpError {
         .rev()
         .find_map(|l| l.trim().strip_prefix("ERROR:"))
         .or_else(|| stderr.lines().rev().find(|l| !l.trim().is_empty()))
-        .unwrap_or("yt-dlp failed without an error message")
+        .unwrap_or(tr!(
+            "yt-dlp failed without an error message",
+            "o yt-dlp falhou sem mensagem de erro"
+        ))
         .trim();
     let m = message.to_lowercase();
     let has = |needles: &[&str]| needles.iter().any(|n| m.contains(n));

@@ -33,6 +33,8 @@ impl FormatPreset {
     }
 
     /// Short label for lists and history ("Best", "720p", "MP3", …).
+    /// Short English label, also stored in the history; the UI translates it
+    /// with `ui::fmt::preset_label`.
     pub fn label(&self) -> String {
         match self {
             Self::Best => "Best".into(),
