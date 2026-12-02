@@ -67,6 +67,8 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
+          # Only needed until the release job copies them; keeps Actions storage free.
+          retention-days: 1
 
   release:
     needs: build
