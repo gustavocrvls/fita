@@ -43,7 +43,11 @@ enum Event {
         id: u64,
         event: DownloadEvent,
     },
-    UpdateFinished(Result<update::Outcome, update::UpdateError>),
+    UpdateFinished {
+        result: Result<update::Outcome, update::UpdateError>,
+        /// Started by the daily check, not the Settings button.
+        auto: bool,
+    },
 }
 
 enum Engine {
@@ -91,6 +95,10 @@ pub struct App {
     next_id: u64,
 
     update_status: UpdateStatus,
+    /// The daily check runs once per launch, when the engine is first ready.
+    auto_update_considered: bool,
+    /// Shown in the status bar, e.g. after an automatic update.
+    notice: Option<String>,
     history_filter: String,
     confirm_clear_history: bool,
 
@@ -127,6 +135,8 @@ impl App {
             downloads: Vec::new(),
             next_id: 1,
             update_status: UpdateStatus::Idle,
+            auto_update_considered: false,
+            notice: None,
             history_filter: String::new(),
             confirm_clear_history: false,
             #[cfg(debug_assertions)]
@@ -334,27 +344,22 @@ impl App {
             Action::ChangeFolder => self.change_output_dir(),
             Action::UseDownloadsFolder => self.settings.output_dir = None,
             Action::OpenFolder(dir) => desktop::open_file(&dir),
-            Action::UpdateYtDlp => {
-                let current = match &self.engine {
-                    Engine::Ready { yt_dlp_version, .. } => yt_dlp_version.clone(),
-                    _ => None,
-                };
-                self.update_status = UpdateStatus::Working;
-                let (tx, ctx, data_dir) =
-                    (self.tx.clone(), self.ctx.clone(), self.data_dir.clone());
-                thread::spawn(move || {
-                    let result = update::install_latest(&data_dir, current.as_deref());
-                    let _ = tx.send(Event::UpdateFinished(result));
-                    ctx.request_repaint();
-                });
-            }
+            Action::UpdateYtDlp => self.spawn_update(self.yt_dlp_version(), false),
             Action::ResetYtDlp => {
                 self.update_status = match update::reset(&self.data_dir) {
                     Ok(()) => {
+                        // Going back is usually because a new release broke
+                        // something: don't reinstall it on the next launch.
+                        self.settings.auto_update_ytdlp = false;
+                        self.notice = None;
                         self.engine = Engine::Preparing;
                         self.prepare_engine();
                         UpdateStatus::Done(
-                            tr!("Using the bundled version.", "Usando a versão embutida.").into(),
+                            tr!(
+                                "Using the bundled version. Automatic updates are now off.",
+                                "Usando a versão embutida. As atualizações automáticas foram desligadas."
+                            )
+                            .into(),
                         )
                     }
                     Err(e) => UpdateStatus::Failed(tr!(
@@ -363,6 +368,49 @@ impl App {
                     )),
                 };
             }
+        }
+    }
+
+    fn yt_dlp_version(&self) -> Option<String> {
+        match &self.engine {
+            Engine::Ready { yt_dlp_version, .. } => yt_dlp_version.clone(),
+            _ => None,
+        }
+    }
+
+    /// Installs the latest yt-dlp release unless `current` already is it.
+    fn spawn_update(&mut self, current: Option<String>, auto: bool) {
+        if matches!(self.update_status, UpdateStatus::Working) {
+            return;
+        }
+        self.update_status = UpdateStatus::Working;
+        let (tx, ctx, data_dir) = (self.tx.clone(), self.ctx.clone(), self.data_dir.clone());
+        thread::spawn(move || {
+            let result = update::install_latest(&data_dir, current.as_deref());
+            if result.is_ok() {
+                let _ = update::record_check(&data_dir, history::now());
+            }
+            let _ = tx.send(Event::UpdateFinished { result, auto });
+            ctx.request_repaint();
+        });
+    }
+
+    /// The daily automatic check, once per launch.
+    fn maybe_auto_update(&mut self) {
+        if self.auto_update_considered || !self.settings.auto_update_ytdlp {
+            return;
+        }
+        self.auto_update_considered = true;
+        // Debug builds: `BAIXAVIDEO_DEV_FORCE_UPDATE=1` installs even when
+        // up to date and not due, to exercise the whole path.
+        #[cfg(debug_assertions)]
+        let forced = std::env::var_os("BAIXAVIDEO_DEV_FORCE_UPDATE").is_some();
+        #[cfg(not(debug_assertions))]
+        let forced = false;
+        if forced {
+            self.spawn_update(None, true);
+        } else if update::check_due(&self.data_dir, history::now()) {
+            self.spawn_update(self.yt_dlp_version(), true);
         }
     }
 
@@ -528,6 +576,9 @@ impl App {
                     .iter()
                     .filter(|i| matches!(i.status, Status::Queued))
                     .count();
+                if let Some(notice) = &self.notice {
+                    ui.colored_label(egui::Color32::from_rgb(90, 190, 110), format!("· {notice}"));
+                }
                 if running + queued > 0 {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.weak(tr!(
@@ -648,6 +699,7 @@ impl eframe::App for App {
                         bins,
                         yt_dlp_version,
                     };
+                    self.maybe_auto_update();
                 }
                 Event::EngineFailed(message) => {
                     if let Some(url) = self.pending_lookup.take() {
@@ -674,7 +726,20 @@ impl eframe::App for App {
                     }
                 }
                 Event::Download { id, event } => self.on_download_event(id, event),
-                Event::UpdateFinished(result) => {
+                Event::UpdateFinished { result, auto } => {
+                    if auto {
+                        match &result {
+                            Ok(update::Outcome::Installed(version)) => {
+                                self.notice = Some(tr!(
+                                    format!("yt-dlp updated to {version}"),
+                                    format!("yt-dlp atualizado para {version}")
+                                ));
+                            }
+                            Ok(update::Outcome::AlreadyLatest(_)) => {}
+                            // Quietly retried on the next launch.
+                            Err(e) => eprintln!("automatic yt-dlp update failed: {e}"),
+                        }
+                    }
                     self.update_status = match result {
                         Ok(update::Outcome::Installed(version)) => {
                             self.engine = Engine::Preparing;

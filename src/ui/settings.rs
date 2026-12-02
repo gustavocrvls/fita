@@ -339,6 +339,13 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                 }
             ));
         });
+        ui.checkbox(
+            &mut s.auto_update_ytdlp,
+            tr!(
+                "Update automatically (checks once a day)",
+                "Atualizar automaticamente (verifica uma vez por dia)"
+            ),
+        );
         ui.weak(tr!("Sites change often. If downloads from a site stop working, an update usually fixes it.", "Os sites mudam com frequência. Se os downloads de um site pararem de funcionar, uma atualização costuma resolver."));
         ui.horizontal(|ui| {
             let working = matches!(p.update, UpdateStatus::Working);

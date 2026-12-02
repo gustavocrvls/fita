@@ -149,6 +149,7 @@ baixavideo/
 - [x] Portable data folder: a `baixavideo-data/` folder next to the exe (next to the `.app` on macOS) turns it on; otherwise the OS data/cache dirs. `BAIXAVIDEO_DATA_DIR` / `BAIXAVIDEO_CACHE_DIR` override for tests
 - [x] History tab (`history.json`, max 1000): search, Open, Show in folder, Download again, Copy link, Remove, Clear (with confirmation)
 - [x] "Check for update" / "Use bundled version" for yt-dlp: latest GitHub release, checked against its SHA2-256SUMS, unpacked into `<data>/yt-dlp/<version>/`; only used while newer than the bundled copy
+- [x] Automatic yt-dlp update (on by default, Settings checkbox): at most once a day, when the engine is first ready; installs the same verified way and shows "yt-dlp atualizado para X" in the status bar. "Use bundled version" turns it off so a broken release isn't reinstalled. Last check time in `<data>/yt-dlp-last-check`
 - [x] Updater checked against the real GitHub release (`cargo test -- --ignored installs_latest`: download, checksum, unpack, run, "already latest", reset)
 - [ ] Not yet clicked by a person: the Settings/History buttons dev mode can't press
 

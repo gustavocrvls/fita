@@ -66,6 +66,8 @@ pub struct Settings {
     /// Artist and title from the video, "Artist - Song" file names.
     pub music_tags: bool,
     pub music_template: String,
+    /// Check for a new yt-dlp at most once a day and install it.
+    pub auto_update_ytdlp: bool,
 }
 
 impl Default for Settings {
@@ -87,6 +89,7 @@ impl Default for Settings {
             mp3_bitrate: 0,
             music_tags: true,
             music_template: DEFAULT_MUSIC_TEMPLATE.into(),
+            auto_update_ytdlp: true,
         }
     }
 }

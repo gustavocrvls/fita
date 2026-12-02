@@ -1,4 +1,5 @@
-//! Optional, user-triggered yt-dlp update. Never runs on its own.
+//! yt-dlp updates: from the Settings button, or automatically at most once a
+//! day when "update automatically" is on (`check_due` / `record_check`).
 //!
 //! The newest official release is downloaded, checked against the SHA-256 sums
 //! published with it, and unpacked into `<data>/yt-dlp/<version>/`. The bundled
@@ -76,6 +77,31 @@ impl std::fmt::Display for UpdateError {
         };
         f.write_str(&text)
     }
+}
+
+/// Automatic checks happen at most this often.
+pub const CHECK_INTERVAL_SECS: u64 = 24 * 60 * 60;
+
+/// Outside `root()`, so "reset" doesn't clear it.
+fn check_file(data_dir: &Path) -> PathBuf {
+    data_dir.join("yt-dlp-last-check")
+}
+
+/// Whether an automatic check is due: never checked, a day has passed, or the
+/// clock went backwards.
+pub fn check_due(data_dir: &Path, now: u64) -> bool {
+    let last = fs::read_to_string(check_file(data_dir))
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok());
+    match last {
+        Some(last) if last <= now => now - last >= CHECK_INTERVAL_SECS,
+        _ => true,
+    }
+}
+
+/// Remembers a successful check (Unix seconds).
+pub fn record_check(data_dir: &Path, now: u64) -> io::Result<()> {
+    super::settings::write_atomic(&check_file(data_dir), now.to_string().as_bytes())
 }
 
 fn root(data_dir: &Path) -> PathBuf {
@@ -275,6 +301,24 @@ mod tests {
         reset(&dir).unwrap();
         assert!(installed(&dir).is_none());
         reset(&dir).unwrap(); // idempotent
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn checks_at_most_once_a_day() {
+        let dir =
+            std::env::temp_dir().join(format!("baixavideo-test-check-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let now = 1_800_000_000;
+        assert!(check_due(&dir, now), "never checked");
+        record_check(&dir, now).unwrap();
+        assert!(!check_due(&dir, now + 60));
+        assert!(!check_due(&dir, now + CHECK_INTERVAL_SECS - 1));
+        assert!(check_due(&dir, now + CHECK_INTERVAL_SECS));
+        assert!(check_due(&dir, now - 10), "clock went backwards");
+        reset(&dir).unwrap();
+        assert!(!check_due(&dir, now + 60), "reset keeps the check time");
         let _ = fs::remove_dir_all(&dir);
     }
 
