@@ -7,7 +7,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use super::ytdlp::{Common, Container, FormatPreset, Subtitles, DEFAULT_TEMPLATE};
+use super::ytdlp::{
+    AudioFormat, Common, Container, FormatPreset, Subtitles, DEFAULT_MUSIC_TEMPLATE,
+    DEFAULT_TEMPLATE, MP3_BITRATES,
+};
 
 /// The quality pre-selected after a lookup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -16,17 +19,18 @@ pub enum Quality {
     #[default]
     Best,
     Height(u32),
-    Mp3,
-    M4a,
+    /// Audio only, in [`Settings::audio_format`]. (Older versions had
+    /// separate "mp3" and "m4a" values.)
+    #[serde(alias = "mp3", alias = "m4a")]
+    Audio,
 }
 
 impl Quality {
-    pub fn preset(self) -> FormatPreset {
+    pub fn preset(self, audio: AudioFormat) -> FormatPreset {
         match self {
             Self::Best => FormatPreset::Best,
             Self::Height(h) => FormatPreset::MaxHeight(h),
-            Self::Mp3 => FormatPreset::AudioMp3,
-            Self::M4a => FormatPreset::AudioM4a,
+            Self::Audio => FormatPreset::Audio(audio),
         }
     }
 }
@@ -55,6 +59,13 @@ pub struct Settings {
     /// Empty: no proxy.
     pub proxy: String,
     pub language: crate::i18n::Language,
+    // Music (audio-only downloads)
+    pub audio_format: AudioFormat,
+    /// See [`MP3_BITRATES`]; 0 is the best variable bitrate.
+    pub mp3_bitrate: u32,
+    /// Artist and title from the video, "Artist - Song" file names.
+    pub music_tags: bool,
+    pub music_template: String,
 }
 
 impl Default for Settings {
@@ -72,6 +83,10 @@ impl Default for Settings {
             cookies_from_browser: None,
             proxy: String::new(),
             language: crate::i18n::Language::Auto,
+            audio_format: AudioFormat::Mp3,
+            mp3_bitrate: 0,
+            music_tags: true,
+            music_template: DEFAULT_MUSIC_TEMPLATE.into(),
         }
     }
 }
@@ -100,6 +115,12 @@ impl Settings {
         self.max_parallel = self.max_parallel.clamp(1, MAX_PARALLEL);
         if self.filename_template.trim().is_empty() {
             self.filename_template = DEFAULT_TEMPLATE.into();
+        }
+        if self.music_template.trim().is_empty() {
+            self.music_template = DEFAULT_MUSIC_TEMPLATE.into();
+        }
+        if !MP3_BITRATES.contains(&self.mp3_bitrate) {
+            self.mp3_bitrate = 0;
         }
         if self
             .cookies_from_browser
@@ -177,6 +198,16 @@ mod tests {
         assert_eq!(s.filename_template, DEFAULT_TEMPLATE);
         assert_eq!(s.cookies_from_browser, None);
         assert_eq!(s.container, Container::Mp4, "missing fields use defaults");
+
+        // Older "mp3"/"m4a" qualities become the single audio choice.
+        fs::write(
+            Settings::path(&dir),
+            r#"{"default_quality": "m4a", "mp3_bitrate": 123}"#,
+        )
+        .unwrap();
+        let s = Settings::load(&dir);
+        assert_eq!(s.default_quality, Quality::Audio);
+        assert_eq!(s.mp3_bitrate, 0);
 
         fs::write(Settings::path(&dir), "not json").unwrap();
         assert_eq!(Settings::load(&dir), Settings::default());

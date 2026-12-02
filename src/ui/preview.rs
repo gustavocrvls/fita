@@ -4,7 +4,7 @@ use std::path::Path;
 
 use baixavideo::engine::{
     settings::Quality,
-    ytdlp::{Entry, Format, FormatPreset, MediaInfo, YtDlpError},
+    ytdlp::{AudioFormat, Entry, Format, FormatPreset, MediaInfo, YtDlpError},
 };
 use baixavideo::tr;
 use eframe::egui::{self, RichText};
@@ -23,8 +23,8 @@ pub enum Lookup {
 pub enum Choice {
     Best,
     Height(u32),
-    Mp3,
-    M4a,
+    /// Audio only, in the format picked next to it (`Settings::audio_format`).
+    Audio,
     /// A specific `format_id` from the tr!("All formats", "Todos os formatos") table.
     Format(String),
 }
@@ -34,19 +34,17 @@ impl From<Quality> for Choice {
         match q {
             Quality::Best => Self::Best,
             Quality::Height(h) => Self::Height(h),
-            Quality::Mp3 => Self::Mp3,
-            Quality::M4a => Self::M4a,
+            Quality::Audio => Self::Audio,
         }
     }
 }
 
 impl Choice {
-    pub fn to_preset(&self, info: &MediaInfo) -> FormatPreset {
+    pub fn to_preset(&self, info: &MediaInfo, audio: AudioFormat) -> FormatPreset {
         match self {
             Self::Best => FormatPreset::Best,
             Self::Height(h) => FormatPreset::MaxHeight(*h),
-            Self::Mp3 => FormatPreset::AudioMp3,
-            Self::M4a => FormatPreset::AudioM4a,
+            Self::Audio => FormatPreset::Audio(audio),
             Self::Format(id) => {
                 // A video-only format gets the best audio merged in.
                 let video_only = info
@@ -82,6 +80,8 @@ pub struct Props<'a> {
     pub selected: &'a mut Vec<bool>,
     pub output_dir: &'a Path,
     pub can_download: bool,
+    /// Edited in place: it is the setting.
+    pub audio_format: &'a mut AudioFormat,
 }
 
 pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
@@ -121,13 +121,21 @@ pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
                 ui,
                 info,
                 props.choice,
+                props.audio_format,
                 props.selected,
                 props.output_dir,
                 props.can_download,
             );
         }
         Lookup::Loaded { info, .. } => {
-            action = video(ui, info, props.choice, props.output_dir, props.can_download);
+            action = video(
+                ui,
+                info,
+                props.choice,
+                props.audio_format,
+                props.output_dir,
+                props.can_download,
+            );
         }
     });
     action
@@ -137,6 +145,7 @@ fn video(
     ui: &mut egui::Ui,
     info: &MediaInfo,
     choice: &mut Choice,
+    audio: &mut AudioFormat,
     output_dir: &Path,
     can_download: bool,
 ) -> Option<Action> {
@@ -181,7 +190,7 @@ fn video(
                 .filter(|h| *h >= 144)
                 .take(6)
                 .collect();
-            quality_row(ui, &heights, choice, true);
+            quality_row(ui, &heights, choice, audio, true);
             save_to_row(ui, output_dir, &mut action);
 
             ui.add_space(4.0);
@@ -202,6 +211,7 @@ fn playlist(
     ui: &mut egui::Ui,
     info: &MediaInfo,
     choice: &mut Choice,
+    audio: &mut AudioFormat,
     selected: &mut Vec<bool>,
     output_dir: &Path,
     can_download: bool,
@@ -276,7 +286,7 @@ fn playlist(
         });
 
     ui.add_space(4.0);
-    quality_row(ui, &PLAYLIST_HEIGHTS, choice, false);
+    quality_row(ui, &PLAYLIST_HEIGHTS, choice, audio, false);
     save_to_row(ui, output_dir, &mut action);
     ui.add_space(4.0);
     let label = match count {
@@ -291,7 +301,13 @@ fn playlist(
 
 /// Quality presets. `exact` heights come from the video itself; otherwise
 /// they are caps ("up to 720p") since playlist videos may differ.
-fn quality_row(ui: &mut egui::Ui, heights: &[u32], choice: &mut Choice, exact: bool) {
+fn quality_row(
+    ui: &mut egui::Ui,
+    heights: &[u32],
+    choice: &mut Choice,
+    audio: &mut AudioFormat,
+    exact: bool,
+) {
     ui.horizontal_wrapped(|ui| {
         ui.label(tr!("Quality", "Qualidade"));
         ui.selectable_value(choice, Choice::Best, tr!("Best", "Melhor"));
@@ -312,8 +328,21 @@ fn quality_row(ui: &mut egui::Ui, heights: &[u32], choice: &mut Choice, exact: b
             ui.selectable_value(choice, Choice::Height(h), text);
         }
         ui.separator();
-        ui.selectable_value(choice, Choice::Mp3, "MP3");
-        ui.selectable_value(choice, Choice::M4a, "M4A");
+        ui.selectable_value(choice, Choice::Audio, tr!("♫ Music", "♫ Música"))
+            .on_hover_text(tr!(
+                "Audio only, with artist, title and cover art",
+                "Só o áudio, com artista, título e capa"
+            ));
+        if *choice == Choice::Audio {
+            egui::ComboBox::from_id_salt("audio_format")
+                .width(70.0)
+                .selected_text(audio.label())
+                .show_ui(ui, |ui| {
+                    for f in AudioFormat::ALL {
+                        ui.selectable_value(audio, f, f.label());
+                    }
+                });
+        }
         if let Choice::Format(id) = choice {
             ui.separator();
             ui.weak(tr!(format!("format {id}"), format!("formato {id}")));

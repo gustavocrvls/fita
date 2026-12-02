@@ -6,7 +6,10 @@ pub mod info;
 pub mod progress;
 mod run;
 
-pub use args::{Common, Container, DownloadOptions, FormatPreset, Subtitles, DEFAULT_TEMPLATE};
+pub use args::{
+    AudioFormat, Common, Container, DownloadOptions, FormatPreset, Subtitles,
+    DEFAULT_MUSIC_TEMPLATE, DEFAULT_TEMPLATE, MP3_BITRATES,
+};
 pub use error::YtDlpError;
 pub use info::{Entry, Format, MediaInfo};
 pub use progress::Progress;

@@ -152,6 +152,12 @@ baixavideo/
 - [x] Updater checked against the real GitHub release (`cargo test -- --ignored installs_latest`: download, checksum, unpack, run, "already latest", reset)
 - [ ] Not yet clicked by a person: the Settings/History buttons dev mode can't press
 
+### Music (added after M3)
+- [x] "♫ Música" quality choice with the format next to it: MP3 (best VBR or 320/256/192/128 kbps), M4A and Opus (copied as YouTube serves them), FLAC, WAV
+- [x] Artist/title from YouTube Music metadata or "Artist - Song" titles (`--parse-metadata`), "(Official Video)"-style noise removed, files named `Artist - Song.ext` (template editable)
+- [x] Cover art cropped to a square JPEG (not for WAV). Checked on a real video in all five formats with ffprobe
+- Not done (offered, not chosen): split by chapters, SponsorBlock non-music removal, playlists as numbered albums
+
 ### M4 — Polish (1–2 days)
 - [ ] Clear error messages (unsupported URL, private video, geo-blocked, needs login, no network)
 - [ ] Light/dark theme following the OS (`eframe` reports the system theme)

@@ -98,3 +98,10 @@ impl Dev {
         ctx.request_repaint_after(Duration::from_millis(200));
     }
 }
+
+/// `BAIXAVIDEO_DEV_WINDOW=WIDTHxHEIGHT`, in points.
+pub fn window_size() -> Option<[f32; 2]> {
+    let value = env::var("BAIXAVIDEO_DEV_WINDOW").ok()?;
+    let (w, h) = value.split_once('x')?;
+    Some([w.trim().parse().ok()?, h.trim().parse().ok()?])
+}

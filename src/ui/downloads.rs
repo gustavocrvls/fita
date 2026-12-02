@@ -196,6 +196,12 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
             ui.weak(match step.as_str() {
                 "Merger" => tr!("Merging video and audio…", "Juntando vídeo e áudio…"),
                 "ExtractAudio" => tr!("Converting audio…", "Convertendo áudio…"),
+                "MetadataParser" | "FFmpegMetadata" | "Metadata" => {
+                    tr!("Writing tags…", "Gravando as tags…")
+                }
+                "ThumbnailsConvertor" | "EmbedThumbnail" => {
+                    tr!("Adding cover art…", "Adicionando a capa…")
+                }
                 "MoveFiles" => tr!("Finishing…", "Finalizando…"),
                 _ => tr!("Processing…", "Processando…"),
             });

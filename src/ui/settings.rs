@@ -4,7 +4,9 @@ use std::path::Path;
 
 use baixavideo::engine::{
     settings::{Quality, Settings, BROWSERS, MAX_PARALLEL},
-    ytdlp::{Container, Subtitles, DEFAULT_TEMPLATE},
+    ytdlp::{
+        AudioFormat, Container, Subtitles, DEFAULT_MUSIC_TEMPLATE, DEFAULT_TEMPLATE, MP3_BITRATES,
+    },
 };
 use baixavideo::i18n::Language;
 use baixavideo::tr;
@@ -41,7 +43,7 @@ pub struct Props<'a> {
     pub portable_candidate: Option<&'a Path>,
 }
 
-const QUALITIES: [Quality; 9] = [
+const QUALITIES: [Quality; 8] = [
     Quality::Best,
     Quality::Height(2160),
     Quality::Height(1440),
@@ -49,16 +51,43 @@ const QUALITIES: [Quality; 9] = [
     Quality::Height(720),
     Quality::Height(480),
     Quality::Height(360),
-    Quality::Mp3,
-    Quality::M4a,
+    Quality::Audio,
 ];
 
 fn quality_label(q: Quality) -> String {
     match q {
         Quality::Best => tr!("Best available", "Melhor disponível").into(),
         Quality::Height(h) => tr!(format!("Up to {h}p"), format!("Até {h}p")),
-        Quality::Mp3 => tr!("Audio only (MP3)", "Só áudio (MP3)").into(),
-        Quality::M4a => tr!("Audio only (M4A)", "Só áudio (M4A)").into(),
+        Quality::Audio => tr!("Music (audio only)", "Música (só áudio)").into(),
+    }
+}
+
+fn audio_format_hint(f: AudioFormat) -> &'static str {
+    match f {
+        AudioFormat::Mp3 => tr!("Plays everywhere.", "Toca em qualquer lugar."),
+        AudioFormat::M4a => tr!(
+            "AAC, as YouTube serves it: no re-encoding. Good for Apple devices.",
+            "AAC, como o YouTube fornece: sem reconversão. Bom para aparelhos Apple."
+        ),
+        AudioFormat::Opus => tr!(
+            "YouTube's best audio, kept as-is. Smallest files; not every player supports it.",
+            "O melhor áudio do YouTube, sem alteração. Arquivos menores; nem todo player suporta."
+        ),
+        AudioFormat::Flac => tr!(
+            "Lossless container. Bigger files, same sound as the source.",
+            "Formato sem perdas. Arquivos maiores, mesmo som da fonte."
+        ),
+        AudioFormat::Wav => tr!(
+            "Uncompressed, for editing software. No cover art.",
+            "Sem compressão, para programas de edição. Sem capa."
+        ),
+    }
+}
+
+fn bitrate_label(kbps: u32) -> String {
+    match kbps {
+        0 => tr!("Best (variable, ~245 kbps)", "Melhor (variável, ~245 kbps)").into(),
+        k => format!("{k} kbps"),
     }
 }
 
@@ -175,13 +204,70 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             ui.vertical(|ui| {
                 ui.checkbox(&mut s.embed_metadata, tr!("Title, artist and date", "Título, artista e data"));
                 ui.add_enabled(
-                    s.container != Container::Auto || matches!(s.default_quality, Quality::Mp3 | Quality::M4a),
+                    s.container != Container::Auto || s.default_quality == Quality::Audio,
                     egui::Checkbox::new(&mut s.embed_thumbnail, tr!("Thumbnail as cover art", "Miniatura como capa")),
                 )
                 .on_disabled_hover_text(tr!("Not possible with the Original video format (.webm). Audio downloads still get it.", "Não é possível com o formato Original (.webm). Downloads de áudio continuam com a capa."));
             });
             ui.end_row();
         });
+    });
+
+    section(ui, tr!("Music", "Música"), |ui| {
+        grid(ui, "settings_music", |ui| {
+            ui.label(tr!("Audio format", "Formato do áudio"));
+            ui.horizontal(|ui| {
+                for f in AudioFormat::ALL {
+                    ui.radio_value(&mut s.audio_format, f, f.label())
+                        .on_hover_text(audio_format_hint(f));
+                }
+            });
+            ui.end_row();
+
+            ui.label(tr!("MP3 quality", "Qualidade do MP3"));
+            ui.add_enabled_ui(s.audio_format == AudioFormat::Mp3, |ui| {
+                egui::ComboBox::from_id_salt("mp3_bitrate")
+                    .selected_text(bitrate_label(s.mp3_bitrate))
+                    .show_ui(ui, |ui| {
+                        for b in MP3_BITRATES {
+                            ui.selectable_value(&mut s.mp3_bitrate, b, bitrate_label(b));
+                        }
+                    });
+            });
+            ui.end_row();
+
+            ui.label(tr!("Tags", "Tags"));
+            ui.checkbox(
+                &mut s.music_tags,
+                tr!("Detect artist and song title", "Detectar artista e nome da música"),
+            )
+            .on_hover_text(tr!(
+                "Uses YouTube Music's data, or titles like \"Artist - Song\". Removes \"(Official Video)\" and similar from the title.",
+                "Usa os dados do YouTube Music, ou títulos como \"Artista - Música\". Remove \"(Official Video)\" e afins do título."
+            ));
+            ui.end_row();
+
+            ui.label(tr!("File names", "Nomes dos arquivos"));
+            ui.add_enabled_ui(s.music_tags, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut s.music_template)
+                            .desired_width(440.0)
+                            .font(egui::TextStyle::Monospace),
+                    );
+                    if s.music_template != DEFAULT_MUSIC_TEMPLATE
+                        && ui.small_button(tr!("Reset", "Restaurar")).clicked()
+                    {
+                        s.music_template = DEFAULT_MUSIC_TEMPLATE.into();
+                    }
+                });
+            });
+            ui.end_row();
+        });
+        ui.weak(tr!(
+            "Cover art is cropped to a square. FLAC and WAV don't sound better than the original; pick them only if an app needs them.",
+            "A capa é recortada em quadrado. FLAC e WAV não soam melhor que o original; escolha só se algum app precisar."
+        ));
     });
 
     section(ui, tr!("Network", "Rede"), |ui| {

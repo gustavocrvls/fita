@@ -222,6 +222,9 @@ impl App {
             subtitle_langs: s.subtitle_langs.clone(),
             embed_metadata: s.embed_metadata,
             embed_thumbnail: s.embed_thumbnail,
+            mp3_bitrate: s.mp3_bitrate,
+            music_tags: s.music_tags,
+            music_template: s.music_template.clone(),
             common: s.common(),
         }
     }
@@ -237,7 +240,8 @@ impl App {
         };
         let url = info.webpage_url.clone().unwrap_or_else(|| url.clone());
         let title = info.title.clone().unwrap_or_else(|| url.clone());
-        let options = self.download_options(url, self.choice.to_preset(info));
+        let options =
+            self.download_options(url, self.choice.to_preset(info, self.settings.audio_format));
         self.enqueue(title, options);
     }
 
@@ -245,7 +249,7 @@ impl App {
         let Lookup::Loaded { info, .. } = &self.lookup else {
             return;
         };
-        let preset = self.choice.to_preset(info);
+        let preset = self.choice.to_preset(info, self.settings.audio_format);
         let picks: Vec<(String, String)> = info
             .entries()
             .zip(&self.selected)
@@ -558,6 +562,7 @@ impl App {
                     selected: &mut self.selected,
                     output_dir: &output_dir,
                     can_download,
+                    audio_format: &mut self.settings.audio_format,
                 };
                 match preview::show(ui, props) {
                     Some(preview::Action::Download) => self.download_current(),

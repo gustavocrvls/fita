@@ -13,29 +13,35 @@ use std::{
 
 use baixavideo::engine::{
     binaries, paths,
-    ytdlp::{self, DownloadEvent, DownloadOptions, FormatPreset},
+    ytdlp::{self, AudioFormat, DownloadEvent, DownloadOptions, FormatPreset},
 };
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(url) = args.next() else {
-        eprintln!("usage: probe <url> [--download <dir>] [--preset best|720|mp3|m4a] [--cancel-after <secs>]");
+        eprintln!("usage: probe <url> [--download <dir>] [--preset best|720|mp3|m4a|opus|flac|wav] [--music] [--cancel-after <secs>]");
         return ExitCode::FAILURE;
     };
     let (mut download_dir, mut preset, mut cancel_after) = (None, FormatPreset::Best, None);
+    let mut music = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--download" => download_dir = args.next().map(PathBuf::from),
             "--preset" => {
                 preset = match args.next().as_deref() {
-                    Some("mp3") => FormatPreset::AudioMp3,
-                    Some("m4a") => FormatPreset::AudioM4a,
+                    Some("mp3") => FormatPreset::Audio(AudioFormat::Mp3),
+                    Some("m4a") => FormatPreset::Audio(AudioFormat::M4a),
+                    Some("opus") => FormatPreset::Audio(AudioFormat::Opus),
+                    Some("flac") => FormatPreset::Audio(AudioFormat::Flac),
+                    Some("wav") => FormatPreset::Audio(AudioFormat::Wav),
                     Some(h) if h.parse::<u32>().is_ok() => {
                         FormatPreset::MaxHeight(h.parse().unwrap())
                     }
                     _ => FormatPreset::Best,
                 }
             }
+            // Music mode as the app's defaults: tags, square cover, "Artist - Song" names.
+            "--music" => music = true,
             "--cancel-after" => {
                 cancel_after = args
                     .next()
@@ -107,6 +113,9 @@ fn main() -> ExitCode {
         url,
         output_dir,
         preset,
+        music_tags: music,
+        embed_metadata: music,
+        embed_thumbnail: music,
         ..Default::default()
     };
     let (tx, rx) = mpsc::channel();
