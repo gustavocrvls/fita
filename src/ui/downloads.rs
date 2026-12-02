@@ -4,9 +4,12 @@ use std::path::PathBuf;
 
 use baixavideo::engine::ytdlp::{DownloadEvent, DownloadHandle, DownloadOptions, Progress};
 use baixavideo::tr;
-use eframe::egui::{self, RichText};
+use eframe::egui;
 
-use super::{card, fmt};
+use super::{
+    card, fmt,
+    theme::{self, caps, meta},
+};
 
 pub struct Item {
     pub id: u64,
@@ -109,22 +112,19 @@ pub fn show(ui: &mut egui::Ui, items: &[Item]) -> Vec<Action> {
         return actions;
     }
 
-    ui.horizontal(|ui| {
-        ui.heading("Downloads");
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if items.iter().any(|i| !i.is_active())
-                && ui
-                    .small_button(tr!("Clear finished", "Limpar concluídos"))
-                    .clicked()
-            {
-                actions.push(Action::ClearFinished);
-            }
-        });
+    theme::section(ui, &format!("{:02}", items.len()), "Downloads", |ui| {
+        if items.iter().any(|i| !i.is_active())
+            && ui
+                .add(theme::button(tr!("Clear finished", "Limpar concluídos")))
+                .clicked()
+        {
+            actions.push(Action::ClearFinished);
+        }
     });
 
     for item in items {
         card(ui, |ui| row(ui, item, &mut actions));
-        ui.add_space(2.0);
+        ui.add_space(4.0);
     }
     actions
 }
@@ -133,95 +133,87 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
     egui::Sides::new().shrink_left().show(
         ui,
         |ui| {
-            ui.weak(fmt::preset_label(&item.options.preset.label()));
-            ui.add(egui::Label::new(RichText::new(&item.title).strong()).truncate());
+            theme::tag(ui, fmt::preset_label(&item.options.preset.label()));
+            ui.add(egui::Label::new(theme::title(&item.title, 14.5)).truncate());
         },
-        |ui| match &item.status {
-            Status::Queued | Status::Starting | Status::Downloading | Status::PostProcessing(_) => {
-                if ui.button(tr!("Cancel", "Cancelar")).clicked() {
-                    actions.push(Action::Cancel(item.id));
+        |ui| {
+            let mut button = |label: &str, action: Action| {
+                if ui.add(theme::button(label)).clicked() {
+                    actions.push(action);
                 }
-            }
-            Status::Finished(file) => {
-                if ui.button(tr!("Remove", "Remover")).clicked() {
-                    actions.push(Action::Remove(item.id));
+            };
+            match &item.status {
+                Status::Queued
+                | Status::Starting
+                | Status::Downloading
+                | Status::PostProcessing(_) => {
+                    button(tr!("Cancel", "Cancelar"), Action::Cancel(item.id));
                 }
-                if let Some(file) = file {
-                    if ui
-                        .button(tr!("Show in folder", "Mostrar na pasta"))
-                        .clicked()
-                    {
-                        actions.push(Action::Reveal(file.clone()));
+                Status::Finished(file) => {
+                    button(tr!("Remove", "Remover"), Action::Remove(item.id));
+                    if let Some(file) = file {
+                        button(
+                            tr!("Show in folder", "Mostrar na pasta"),
+                            Action::Reveal(file.clone()),
+                        );
+                        button(tr!("Open", "Abrir"), Action::Open(file.clone()));
                     }
-                    if ui.button(tr!("Open", "Abrir")).clicked() {
-                        actions.push(Action::Open(file.clone()));
-                    }
                 }
-            }
-            Status::Failed(_) | Status::Cancelled => {
-                if ui.button(tr!("Remove", "Remover")).clicked() {
-                    actions.push(Action::Remove(item.id));
-                }
-                if ui.button(tr!("Retry", "Tentar de novo")).clicked() {
-                    actions.push(Action::Retry(item.id));
+                Status::Failed(_) | Status::Cancelled => {
+                    button(tr!("Remove", "Remover"), Action::Remove(item.id));
+                    button(tr!("Retry", "Tentar de novo"), Action::Retry(item.id));
                 }
             }
         },
     );
+    ui.add_space(2.0);
 
     match &item.status {
         Status::Queued => {
-            ui.add(egui::ProgressBar::new(0.0).desired_height(6.0));
-            ui.weak(tr!("Waiting in queue…", "Aguardando na fila…"));
+            theme::progress(ui, 0.0, false);
+            ui.label(caps(tr!("Queued", "Na fila")));
         }
         Status::Starting => {
-            ui.add(
-                egui::ProgressBar::new(0.0)
-                    .desired_height(6.0)
-                    .animate(true),
-            );
-            ui.weak(tr!("Starting…", "Iniciando…"));
+            theme::progress(ui, 0.0, true);
+            ui.label(caps(tr!("Starting", "Iniciando")));
         }
         Status::Downloading => {
             let p = item.progress.clone().unwrap_or_default();
-            ui.add(egui::ProgressBar::new(p.fraction.unwrap_or(0.0)).desired_height(6.0));
-            ui.weak(progress_text(&p, item.part));
+            theme::progress(ui, p.fraction.unwrap_or(0.0), false);
+            ui.label(meta(progress_text(&p, item.part)));
         }
         Status::PostProcessing(step) => {
-            ui.add(
-                egui::ProgressBar::new(1.0)
-                    .desired_height(6.0)
-                    .animate(true),
-            );
-            ui.weak(match step.as_str() {
-                "Merger" => tr!("Merging video and audio…", "Juntando vídeo e áudio…"),
-                "ExtractAudio" => tr!("Converting audio…", "Convertendo áudio…"),
+            theme::progress(ui, 1.0, true);
+            ui.label(caps(match step.as_str() {
+                "Merger" => tr!("Merging video and audio", "Juntando vídeo e áudio"),
+                "ExtractAudio" => tr!("Converting audio", "Convertendo áudio"),
                 "MetadataParser" | "FFmpegMetadata" | "Metadata" => {
-                    tr!("Writing tags…", "Gravando as tags…")
+                    tr!("Writing tags", "Gravando as tags")
                 }
                 "ThumbnailsConvertor" | "EmbedThumbnail" => {
-                    tr!("Adding cover art…", "Adicionando a capa…")
+                    tr!("Adding cover art", "Adicionando a capa")
                 }
-                "MoveFiles" => tr!("Finishing…", "Finalizando…"),
-                _ => tr!("Processing…", "Processando…"),
-            });
+                "MoveFiles" => tr!("Finishing", "Finalizando"),
+                _ => tr!("Processing", "Processando"),
+            }));
         }
         Status::Finished(file) => {
             let name = file
                 .as_deref()
                 .and_then(|f| f.file_name())
                 .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| tr!("Done", "Concluído").into());
+                .unwrap_or_default();
             ui.horizontal(|ui| {
-                ui.colored_label(egui::Color32::from_rgb(90, 190, 110), tr!("Saved", "Salvo"));
-                ui.add(egui::Label::new(RichText::new(name).weak()).truncate());
+                ui.label(caps(tr!("Saved", "Salvo")).color(theme::ACCENT));
+                ui.add(egui::Label::new(meta(name)).truncate());
             });
         }
         Status::Failed(message) => {
-            ui.colored_label(ui.visuals().error_fg_color, message);
+            ui.label(caps(tr!("Failed", "Falhou")).color(theme::ERROR));
+            ui.label(message);
         }
         Status::Cancelled => {
-            ui.weak(tr!("Cancelled", "Cancelado"));
+            ui.label(caps(tr!("Cancelled", "Cancelado")));
         }
     }
 }

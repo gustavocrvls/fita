@@ -24,6 +24,7 @@ use crate::{
         history as history_ui,
         preview::{self, Choice, Lookup},
         settings::{self as settings_ui, UpdateStatus},
+        theme,
     },
 };
 
@@ -479,43 +480,59 @@ impl App {
     // ---- drawing -------------------------------------------------------
 
     fn header(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(10.0);
+        ui.add_space(14.0);
         ui.horizontal(|ui| {
-            ui.heading("baixavideo");
-            ui.weak(tr!("video downloader", "baixador de vídeos"));
+            ui.label(theme::title("baixavideo", 20.0));
+            ui.add_space(4.0);
+            ui.label(
+                theme::caps(tr!("video downloader", "baixador de vídeos")).color(theme::FAINT),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.selectable_value(
-                    &mut self.tab,
-                    Tab::Settings,
+                ui.spacing_mut().item_spacing.x = 22.0;
+                if theme::tab(
+                    ui,
+                    self.tab == Tab::Settings,
+                    3,
                     tr!("Settings", "Configurações"),
-                );
-                ui.selectable_value(&mut self.tab, Tab::History, tr!("History", "Histórico"));
+                )
+                .clicked()
+                {
+                    self.tab = Tab::Settings;
+                }
+                if theme::tab(ui, self.tab == Tab::History, 2, tr!("History", "Histórico"))
+                    .clicked()
+                {
+                    self.tab = Tab::History;
+                }
                 let active = self.downloads.iter().filter(|i| i.is_active()).count();
                 let label = if active > 0 {
-                    tr!(format!("Download ({active})"), format!("Baixar ({active})"))
+                    tr!(format!("Download · {active}"), format!("Baixar · {active}"))
                 } else {
                     tr!("Download", "Baixar").into()
                 };
-                ui.selectable_value(&mut self.tab, Tab::Download, label);
+                if theme::tab(ui, self.tab == Tab::Download, 1, &label).clicked() {
+                    self.tab = Tab::Download;
+                }
             });
         });
+        ui.add_space(14.0);
         if self.tab == Tab::Download {
             self.url_bar(ui);
+            ui.add_space(14.0);
         }
-        ui.add_space(8.0);
     }
 
     fn url_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            let button_width = 96.0;
+            let button_width = 110.0;
             let response = ui.add(
                 egui::TextEdit::singleline(&mut self.url)
                     .hint_text(tr!(
                         "Paste a video or playlist link…",
                         "Cole o link de um vídeo ou playlist…"
                     ))
-                    .font(egui::TextStyle::Body)
-                    .margin(egui::vec2(8.0, 6.0))
+                    .font(egui::TextStyle::Monospace)
+                    .margin(egui::vec2(12.0, 9.0))
                     .desired_width(
                         ui.available_width() - button_width - ui.spacing().item_spacing.x,
                     ),
@@ -530,8 +547,8 @@ impl App {
             let clicked = ui
                 .add_enabled(
                     !self.url.trim().is_empty(),
-                    egui::Button::new(tr!("Look up", "Buscar"))
-                        .min_size(egui::vec2(button_width, 30.0)),
+                    theme::button(tr!("Look up", "Buscar"))
+                        .min_size(egui::vec2(button_width, 34.0)),
                 )
                 .clicked();
             if pasted || entered || clicked {
@@ -543,33 +560,39 @@ impl App {
     fn status_bar(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| match &self.engine {
             Engine::Preparing => {
-                ui.spinner();
-                ui.label(tr!(
-                    "Preparing the downloader… (the first launch can take up to a minute)",
-                    "Preparando o downloader… (a primeira abertura pode levar até um minuto)"
-                ));
+                ui.add(egui::Spinner::new().size(12.0).color(theme::ACCENT));
+                ui.label(theme::caps(tr!(
+                    "Preparing the downloader — the first launch can take up to a minute",
+                    "Preparando o downloader — a primeira abertura pode levar até um minuto"
+                )));
             }
             Engine::Ready {
                 bins,
                 yt_dlp_version,
             } => {
-                let check = |found: bool| if found { "✔" } else { "✘" };
-                ui.weak(format!(
-                    "yt-dlp {}{} · ffmpeg {} · QuickJS {}{}",
-                    yt_dlp_version.as_deref().unwrap_or("?"),
-                    if bins.yt_dlp_override.is_some() {
-                        tr!(" (updated)", " (atualizado)")
-                    } else {
-                        ""
-                    },
-                    check(bins.ffmpeg_dir.is_some()),
-                    check(bins.qjs.is_some()),
-                    if bins.is_bundled() {
-                        ""
-                    } else {
-                        tr!(" · using tools from PATH", " · usando ferramentas do PATH")
-                    },
-                ));
+                ui.label(egui::RichText::new("●").size(9.0).color(theme::ACCENT));
+                ui.label(theme::caps(tr!("Ready", "Pronto")).color(theme::TEXT));
+                ui.add_space(6.0);
+                let check = |found: bool| if found { "ok" } else { "—" };
+                ui.label(
+                    theme::meta(format!(
+                        "yt-dlp {}{}   ffmpeg {}   quickjs {}{}",
+                        yt_dlp_version.as_deref().unwrap_or("?"),
+                        if bins.yt_dlp_override.is_some() {
+                            tr!(" (updated)", " (atualizado)")
+                        } else {
+                            ""
+                        },
+                        check(bins.ffmpeg_dir.is_some()),
+                        check(bins.qjs.is_some()),
+                        if bins.is_bundled() {
+                            ""
+                        } else {
+                            tr!("   using tools from PATH", "   usando ferramentas do PATH")
+                        },
+                    ))
+                    .size(11.0),
+                );
                 let running = self.downloads.iter().filter(|i| i.is_running()).count();
                 let queued = self
                     .downloads
@@ -577,14 +600,18 @@ impl App {
                     .filter(|i| matches!(i.status, Status::Queued))
                     .count();
                 if let Some(notice) = &self.notice {
-                    ui.colored_label(egui::Color32::from_rgb(90, 190, 110), format!("· {notice}"));
+                    ui.label(
+                        theme::meta(format!("·  {notice}"))
+                            .size(11.0)
+                            .color(theme::ACCENT),
+                    );
                 }
                 if running + queued > 0 {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.weak(tr!(
+                        ui.label(theme::caps(tr!(
                             format!("{running} downloading · {queued} queued"),
                             format!("{running} baixando · {queued} na fila")
-                        ));
+                        )));
                     });
                 }
             }
@@ -762,29 +789,40 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::Panel::bottom("status").show(ui, |ui| {
-            ui.add_space(2.0);
-            self.status_bar(ui);
-            ui.add_space(2.0);
-        });
-        egui::Panel::top("header").show(ui, |ui| self.header(ui));
+        let edge = |margin: egui::Margin| egui::Frame::new().fill(theme::BG).inner_margin(margin);
+        egui::Panel::bottom("status")
+            .frame(edge(egui::Margin::symmetric(20, 7)))
+            .show(ui, |ui| self.status_bar(ui));
+        egui::Panel::top("header")
+            .frame(edge(egui::Margin::symmetric(20, 0)))
+            .show(ui, |ui| self.header(ui));
 
-        egui::CentralPanel::default().show(ui, |ui| match self.tab {
-            Tab::Download => self.download_tab(ui),
-            Tab::History => {
-                let actions = history_ui::show(
-                    ui,
-                    &self.history.entries,
-                    &mut self.history_filter,
-                    &mut self.confirm_clear_history,
-                    history::now(),
-                );
-                for action in actions {
-                    self.apply_history_action(action);
+        let page = egui::Frame::new()
+            .fill(theme::BG)
+            .inner_margin(egui::Margin {
+                left: 20,
+                right: 20,
+                top: 16,
+                bottom: 8,
+            });
+        egui::CentralPanel::default()
+            .frame(page)
+            .show(ui, |ui| match self.tab {
+                Tab::Download => self.download_tab(ui),
+                Tab::History => {
+                    let actions = history_ui::show(
+                        ui,
+                        &self.history.entries,
+                        &mut self.history_filter,
+                        &mut self.confirm_clear_history,
+                        history::now(),
+                    );
+                    for action in actions {
+                        self.apply_history_action(action);
+                    }
                 }
-            }
-            Tab::Settings => self.settings_tab(ui),
-        });
+                Tab::Settings => self.settings_tab(ui),
+            });
 
         self.save_settings_if_changed();
     }

@@ -159,6 +159,10 @@ baixavideo/
 - [x] Cover art cropped to a square JPEG (not for WAV). Checked on a real video in all five formats with ffprobe
 - Not done (offered, not chosen): split by chapters, SponsorBlock non-music removal, playlists as numbered albums
 
+### UI restyle (added after M3)
+- [x] `src/ui/theme.rs`: Geist for content + Geist Mono for labels, numbers, buttons, tabs and status (embedded, OFL, `assets/fonts/`); near-black palette, hairline borders, square corners, one lime accent (selection, progress, primary button, "done"); numbered section headers, `01 BAIXAR`-style tabs
+- Light theme not done yet (see M4)
+
 ### M4 — Polish (1–2 days)
 - [ ] Clear error messages (unsupported URL, private video, geo-blocked, needs login, no network)
 - [ ] Light/dark theme following the OS (`eframe` reports the system theme)
@@ -173,7 +177,7 @@ baixavideo/
 - [ ] **macOS:** separate arm64 and x64 builds, each wrapped in a `.app` (`cargo-bundle` or a small xtask script) → `baixavideo-<ver>-macos-arm64.zip` / `-x64.zip`. A universal binary would carry both architectures' embedded ffmpeg (~200 MB)
 - [ ] **Linux:** build on an older Ubuntu (e.g. 20.04 container) so it runs on older glibc versions → `baixavideo-<ver>-linux-x64` (a plain binary; optionally also an AppImage)
 - [ ] GitHub Actions matrix (windows-latest, macos-latest, ubuntu) → upload to GitHub Releases
-- [ ] Ship third-party licenses (ffmpeg GPL + source link, yt-dlp Unlicense + its `THIRD_PARTY_LICENSES.txt`, QuickJS-NG MIT) in an "About" screen and next to the download
+- [ ] Ship third-party licenses (ffmpeg GPL + source link, yt-dlp Unlicense + its `THIRD_PARTY_LICENSES.txt`, QuickJS-NG MIT, Geist fonts OFL) in an "About" screen and next to the download
 - [ ] Smoke test each build on a clean VM with nothing installed
 - [ ] Code signing: Apple Developer ID + notarization; Windows certificate (optional at first)
 

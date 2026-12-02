@@ -7,9 +7,12 @@ use baixavideo::engine::{
     ytdlp::{AudioFormat, Entry, Format, FormatPreset, MediaInfo, YtDlpError},
 };
 use baixavideo::tr;
-use eframe::egui::{self, RichText};
+use eframe::egui;
 
-use super::{card, fmt};
+use super::{
+    card, fmt,
+    theme::{self, caps, meta},
+};
 
 pub enum Lookup {
     Idle,
@@ -88,33 +91,31 @@ pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
     let mut action = None;
     card(ui, |ui| match props.lookup {
         Lookup::Idle => {
-            ui.vertical_centered(|ui| {
-                ui.add_space(24.0);
-                ui.label(RichText::new("⬇").size(40.0).weak());
-                ui.label(
-                    RichText::new(tr!(
-                        "Paste a link to get started",
-                        "Cole um link para começar"
-                    ))
-                    .size(16.0),
-                );
-                ui.weak(tr!(
-                    "YouTube, Vimeo, Instagram, X, TikTok, SoundCloud and many more.",
-                    "YouTube, Vimeo, Instagram, X, TikTok, SoundCloud e muitos outros."
-                ));
-                ui.add_space(24.0);
-            });
+            ui.add_space(28.0);
+            ui.label(caps(tr!("Ready", "Pronto")).color(theme::ACCENT));
+            ui.add_space(2.0);
+            ui.label(theme::title(
+                tr!("Paste a link to get started.", "Cole um link para começar."),
+                26.0,
+            ));
+            ui.add_space(6.0);
+            ui.label(meta(tr!(
+                "YouTube · Vimeo · Instagram · X · TikTok · SoundCloud · and 1,800+ other sites",
+                "YouTube · Vimeo · Instagram · X · TikTok · SoundCloud · e mais de 1.800 sites"
+            )));
+            ui.add_space(28.0);
         }
         Lookup::Loading { url } => {
             ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(tr!("Looking up the link…", "Buscando o link…"));
+                ui.add(egui::Spinner::new().size(14.0).color(theme::ACCENT));
+                ui.label(caps(tr!("Looking up the link", "Buscando o link")).color(theme::TEXT));
             });
-            ui.add(egui::Label::new(RichText::new(url).weak()).truncate());
+            ui.add(egui::Label::new(meta(url)).truncate());
         }
         Lookup::Failed { url, error } => {
-            ui.colored_label(ui.visuals().error_fg_color, error.to_string());
-            ui.add(egui::Label::new(RichText::new(url).weak()).truncate());
+            ui.label(caps(tr!("Error", "Erro")).color(theme::ERROR));
+            ui.label(theme::title(error.to_string(), 16.0));
+            ui.add(egui::Label::new(meta(url)).truncate());
         }
         Lookup::Loaded { info, .. } if info.is_playlist() => {
             action = playlist(
@@ -157,13 +158,13 @@ fn video(
                 ui.add(
                     egui::Image::new(url.as_str())
                         .fit_to_exact_size(thumb_size)
-                        .corner_radius(6.0),
+                        .corner_radius(2.0),
                 );
             }
             None => {
                 let (rect, _) = ui.allocate_exact_size(thumb_size, egui::Sense::hover());
                 ui.painter()
-                    .rect_filled(rect, 6.0, ui.visuals().extreme_bg_color);
+                    .rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
             }
         }
 
@@ -172,8 +173,8 @@ fn video(
                 .title
                 .as_deref()
                 .unwrap_or(tr!("Untitled", "Sem título"));
-            ui.label(RichText::new(title).size(17.0).strong());
-            let meta: Vec<String> = [
+            ui.label(theme::title(title, 19.0));
+            let details: Vec<String> = [
                 info.uploader.clone().or_else(|| info.channel.clone()),
                 info.duration.map(fmt::duration),
                 info.extractor_key.clone(),
@@ -181,8 +182,8 @@ fn video(
             .into_iter()
             .flatten()
             .collect();
-            ui.weak(meta.join("  ·  "));
-            ui.add_space(4.0);
+            ui.label(caps(details.join("  ·  ")));
+            ui.add_space(10.0);
 
             let heights: Vec<u32> = info
                 .heights()
@@ -193,7 +194,7 @@ fn video(
             quality_row(ui, &heights, choice, audio, true);
             save_to_row(ui, output_dir, &mut action);
 
-            ui.add_space(4.0);
+            ui.add_space(8.0);
             if download_button(ui, tr!("Download", "Baixar"), can_download) {
                 action = Some(Action::Download);
             }
@@ -201,7 +202,8 @@ fn video(
     });
 
     ui.add_space(4.0);
-    egui::CollapsingHeader::new(tr!("All formats", "Todos os formatos"))
+    ui.add_space(4.0);
+    egui::CollapsingHeader::new(caps(tr!("All formats", "Todos os formatos")))
         .id_salt("formats")
         .show(ui, |ui| formats_table(ui, info, choice));
     action
@@ -220,12 +222,11 @@ fn playlist(
     let entries: Vec<&Entry> = info.entries().collect();
     selected.resize(entries.len(), true);
 
-    ui.label(
-        RichText::new(info.title.as_deref().unwrap_or("Playlist"))
-            .size(17.0)
-            .strong(),
-    );
-    let meta: Vec<String> = [
+    ui.label(theme::title(
+        info.title.as_deref().unwrap_or("Playlist"),
+        19.0,
+    ));
+    let details: Vec<String> = [
         Some(tr!(
             format!("Playlist  ·  {} videos", entries.len()),
             format!("Playlist  ·  {} vídeos", entries.len())
@@ -236,27 +237,27 @@ fn playlist(
     .into_iter()
     .flatten()
     .collect();
-    ui.weak(meta.join("  ·  "));
-    ui.add_space(4.0);
+    ui.label(caps(details.join("  ·  ")));
+    ui.add_space(8.0);
 
     let count = selected.iter().filter(|s| **s).count();
     ui.horizontal(|ui| {
         if ui
-            .small_button(tr!("Select all", "Selecionar todos"))
+            .add(theme::button(tr!("Select all", "Selecionar todos")))
             .clicked()
         {
             selected.iter_mut().for_each(|s| *s = true);
         }
         if ui
-            .small_button(tr!("Select none", "Desmarcar todos"))
+            .add(theme::button(tr!("Select none", "Desmarcar todos")))
             .clicked()
         {
             selected.iter_mut().for_each(|s| *s = false);
         }
-        ui.weak(tr!(
+        ui.label(meta(tr!(
             format!("{count} of {} selected", entries.len()),
             format!("{count} de {} selecionados", entries.len())
-        ));
+        )));
     });
 
     egui::ScrollArea::vertical()
@@ -266,7 +267,7 @@ fn playlist(
             for (i, (entry, checked)) in entries.iter().zip(selected.iter_mut()).enumerate() {
                 ui.horizontal(|ui| {
                     ui.checkbox(checked, "");
-                    ui.weak(format!("{:>3}", i + 1));
+                    ui.label(meta(format!("{:03}", i + 1)).color(theme::FAINT));
                     ui.add(
                         egui::Label::new(
                             entry
@@ -278,7 +279,7 @@ fn playlist(
                     );
                     if let Some(d) = entry.duration {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.weak(fmt::duration(d));
+                            ui.label(meta(fmt::duration(d)));
                         });
                     }
                 });
@@ -309,8 +310,8 @@ fn quality_row(
     exact: bool,
 ) {
     ui.horizontal_wrapped(|ui| {
-        ui.label(tr!("Quality", "Qualidade"));
-        ui.selectable_value(choice, Choice::Best, tr!("Best", "Melhor"));
+        theme::row_label(ui, tr!("Quality", "Qualidade"), 86.0);
+        ui.selectable_value(choice, Choice::Best, theme::chip(tr!("Best", "Melhor")));
         let mut shown: Vec<u32> = heights.to_vec();
         // A default from Settings the video doesn't have still shows as selected.
         if let Choice::Height(h) = choice {
@@ -325,18 +326,22 @@ fn quality_row(
             } else {
                 format!("≤{h}p")
             };
-            ui.selectable_value(choice, Choice::Height(h), text);
+            ui.selectable_value(choice, Choice::Height(h), theme::chip(text));
         }
         ui.separator();
-        ui.selectable_value(choice, Choice::Audio, tr!("♫ Music", "♫ Música"))
-            .on_hover_text(tr!(
-                "Audio only, with artist, title and cover art",
-                "Só o áudio, com artista, título e capa"
-            ));
+        ui.selectable_value(
+            choice,
+            Choice::Audio,
+            theme::chip(tr!("♫ Music", "♫ Música")),
+        )
+        .on_hover_text(tr!(
+            "Audio only, with artist, title and cover art",
+            "Só o áudio, com artista, título e capa"
+        ));
         if *choice == Choice::Audio {
             egui::ComboBox::from_id_salt("audio_format")
                 .width(70.0)
-                .selected_text(audio.label())
+                .selected_text(theme::chip(audio.label()))
                 .show_ui(ui, |ui| {
                     for f in AudioFormat::ALL {
                         ui.selectable_value(audio, f, f.label());
@@ -345,28 +350,25 @@ fn quality_row(
         }
         if let Choice::Format(id) = choice {
             ui.separator();
-            ui.weak(tr!(format!("format {id}"), format!("formato {id}")));
+            ui.label(meta(tr!(format!("format {id}"), format!("formato {id}"))));
         }
     });
 }
 
 fn save_to_row(ui: &mut egui::Ui, output_dir: &Path, action: &mut Option<Action>) {
     ui.horizontal(|ui| {
-        ui.label(tr!("Save to", "Salvar em"));
-        if ui.small_button(tr!("Change…", "Alterar…")).clicked() {
+        theme::row_label(ui, tr!("Save to", "Salvar em"), 86.0);
+        if ui.add(theme::button(tr!("Change…", "Alterar…"))).clicked() {
             *action = Some(Action::ChangeFolder);
         }
         // Last in the row, so a long path is shortened instead of widening the layout.
-        ui.add(egui::Label::new(RichText::new(fmt::path(output_dir)).monospace()).truncate())
+        ui.add(egui::Label::new(meta(fmt::path(output_dir)).color(theme::TEXT)).truncate())
             .on_hover_text(output_dir.display().to_string());
     });
 }
 
 fn download_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
-    let button = egui::Button::new(RichText::new(label).size(16.0).strong())
-        .fill(ui.visuals().selection.bg_fill)
-        .min_size(egui::vec2(150.0, 36.0));
-    ui.add_enabled(enabled, button)
+    ui.add_enabled(enabled, theme::primary_button(label))
         .on_disabled_hover_text(tr!(
             "The downloader is still getting ready, or nothing is selected.",
             "O downloader ainda está se preparando, ou nada foi selecionado."
@@ -383,15 +385,15 @@ fn formats_table(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
         .filter(|f| f.has_video() || f.has_audio())
         .collect();
     if formats.is_empty() {
-        ui.weak(tr!(
+        ui.label(meta(tr!(
             "No individual formats listed for this link.",
             "Nenhum formato individual listado para este link."
-        ));
+        )));
         return;
     }
-    ui.weak(
+    ui.label(meta(
         tr!("Pick one to download exactly that format. Video-only formats get the best audio added.", "Escolha um para baixar exatamente esse formato. Formatos só de vídeo recebem o melhor áudio."),
-    );
+    ));
     egui::ScrollArea::vertical()
         .id_salt("formats_scroll")
         .max_height(260.0)
@@ -410,7 +412,7 @@ fn formats_table(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
                         tr!("Size", "Tamanho"),
                         tr!("Note", "Nota"),
                     ] {
-                        ui.strong(header);
+                        ui.label(caps(header));
                     }
                     ui.end_row();
 
@@ -439,7 +441,7 @@ fn formats_table(ui: &mut egui::Ui, info: &MediaInfo, choice: &mut Choice) {
                             .collect();
                         ui.label(codecs.join(", "));
                         ui.label(f.size().map(fmt::bytes).unwrap_or_default());
-                        ui.weak(f.format_note.as_deref().unwrap_or(""));
+                        ui.label(meta(f.format_note.as_deref().unwrap_or("")));
                         ui.end_row();
                     }
                 });

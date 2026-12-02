@@ -12,7 +12,7 @@ use baixavideo::i18n::Language;
 use baixavideo::tr;
 use eframe::egui::{self, RichText};
 
-use super::{card, fmt};
+use super::{card, fmt, theme};
 
 pub enum Action {
     ChangeFolder,
@@ -103,25 +103,28 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
     let mut actions = Vec::new();
     let s = p.settings;
 
-    section(ui, "Downloads", |ui| {
+    section(ui, 1, "Downloads", |ui| {
         grid(ui, "settings_downloads", |ui| {
-            ui.label(tr!("Save to", "Salvar em"));
+            ui.label(theme::caps(tr!("Save to", "Salvar em")));
             ui.horizontal(|ui| {
-                if ui.button(tr!("Change…", "Alterar…")).clicked() {
+                if ui.add(theme::button(tr!("Change…", "Alterar…"))).clicked() {
                     actions.push(Action::ChangeFolder);
                 }
                 if s.output_dir.is_some()
-                    && ui.button(tr!("Use Downloads", "Usar Downloads")).clicked()
+                    && ui
+                        .add(theme::button(tr!("Use Downloads", "Usar Downloads")))
+                        .clicked()
                 {
                     actions.push(Action::UseDownloadsFolder);
                 }
                 ui.add(
-                    egui::Label::new(RichText::new(fmt::path(p.output_dir)).monospace()).truncate(),
+                    egui::Label::new(theme::meta(fmt::path(p.output_dir)).color(theme::TEXT))
+                        .truncate(),
                 );
             });
             ui.end_row();
 
-            ui.label(tr!("Default quality", "Qualidade padrão"));
+            ui.label(theme::caps(tr!("Default quality", "Qualidade padrão")));
             egui::ComboBox::from_id_salt("default_quality")
                 .selected_text(quality_label(s.default_quality))
                 .show_ui(ui, |ui| {
@@ -131,7 +134,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                 });
             ui.end_row();
 
-            ui.label(tr!("Video format", "Formato do vídeo"));
+            ui.label(theme::caps(tr!("Video format", "Formato do vídeo")));
             ui.horizontal(|ui| {
                 ui.radio_value(&mut s.container, Container::Mp4, "MP4")
                     .on_hover_text(tr!("Plays everywhere. Picks MP4-friendly streams, still at the highest resolution.", "Toca em qualquer lugar. Escolhe streams compatíveis com MP4, ainda na maior resolução."));
@@ -142,11 +145,14 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             });
             ui.end_row();
 
-            ui.label(tr!("Parallel downloads", "Downloads simultâneos"));
+            ui.label(theme::caps(tr!(
+                "Parallel downloads",
+                "Downloads simultâneos"
+            )));
             ui.add(egui::Slider::new(&mut s.max_parallel, 1..=MAX_PARALLEL));
             ui.end_row();
 
-            ui.label(tr!("File names", "Nomes dos arquivos"));
+            ui.label(theme::caps(tr!("File names", "Nomes dos arquivos")));
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut s.filename_template)
@@ -154,7 +160,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                         .font(egui::TextStyle::Monospace),
                 );
                 if s.filename_template != DEFAULT_TEMPLATE
-                    && ui.small_button(tr!("Reset", "Restaurar")).clicked()
+                    && ui.add(theme::button(tr!("Reset", "Restaurar"))).clicked()
                 {
                     s.filename_template = DEFAULT_TEMPLATE.into();
                 }
@@ -169,9 +175,9 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, "Extras", |ui| {
+    section(ui, 2, "Extras", |ui| {
         grid(ui, "settings_extras", |ui| {
-            ui.label(tr!("Subtitles", "Legendas"));
+            ui.label(theme::caps(tr!("Subtitles", "Legendas")));
             ui.horizontal(|ui| {
                 let label = |v: Subtitles| match v {
                     Subtitles::Off => tr!("Off", "Desligadas"),
@@ -186,7 +192,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                         }
                     });
                 ui.add_enabled_ui(s.subtitles != Subtitles::Off, |ui| {
-                    ui.label(tr!("languages", "idiomas"));
+                    ui.label(theme::caps(tr!("languages", "idiomas")));
                     ui.add(
                         egui::TextEdit::singleline(&mut s.subtitle_langs)
                             .desired_width(120.0)
@@ -200,7 +206,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             });
             ui.end_row();
 
-            ui.label(tr!("Embed", "Incluir no arquivo"));
+            ui.label(theme::caps(tr!("Embed", "Incluir no arquivo")));
             ui.vertical(|ui| {
                 ui.checkbox(&mut s.embed_metadata, tr!("Title, artist and date", "Título, artista e data"));
                 ui.add_enabled(
@@ -213,9 +219,9 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, tr!("Music", "Música"), |ui| {
+    section(ui, 3, tr!("Music", "Música"), |ui| {
         grid(ui, "settings_music", |ui| {
-            ui.label(tr!("Audio format", "Formato do áudio"));
+            ui.label(theme::caps(tr!("Audio format", "Formato do áudio")));
             ui.horizontal(|ui| {
                 for f in AudioFormat::ALL {
                     ui.radio_value(&mut s.audio_format, f, f.label())
@@ -224,7 +230,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             });
             ui.end_row();
 
-            ui.label(tr!("MP3 quality", "Qualidade do MP3"));
+            ui.label(theme::caps(tr!("MP3 quality", "Qualidade do MP3")));
             ui.add_enabled_ui(s.audio_format == AudioFormat::Mp3, |ui| {
                 egui::ComboBox::from_id_salt("mp3_bitrate")
                     .selected_text(bitrate_label(s.mp3_bitrate))
@@ -236,7 +242,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             });
             ui.end_row();
 
-            ui.label(tr!("Tags", "Tags"));
+            ui.label(theme::caps(tr!("Tags", "Tags")));
             ui.checkbox(
                 &mut s.music_tags,
                 tr!("Detect artist and song title", "Detectar artista e nome da música"),
@@ -247,7 +253,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             ));
             ui.end_row();
 
-            ui.label(tr!("File names", "Nomes dos arquivos"));
+            ui.label(theme::caps(tr!("File names", "Nomes dos arquivos")));
             ui.add_enabled_ui(s.music_tags, |ui| {
                 ui.horizontal(|ui| {
                     ui.add(
@@ -256,7 +262,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                             .font(egui::TextStyle::Monospace),
                     );
                     if s.music_template != DEFAULT_MUSIC_TEMPLATE
-                        && ui.small_button(tr!("Reset", "Restaurar")).clicked()
+                        && ui.add(theme::button(tr!("Reset", "Restaurar"))).clicked()
                     {
                         s.music_template = DEFAULT_MUSIC_TEMPLATE.into();
                     }
@@ -264,15 +270,15 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             });
             ui.end_row();
         });
-        ui.weak(tr!(
+        ui.label(theme::meta(tr!(
             "Cover art is cropped to a square. FLAC and WAV don't sound better than the original; pick them only if an app needs them.",
             "A capa é recortada em quadrado. FLAC e WAV não soam melhor que o original; escolha só se algum app precisar."
-        ));
+        )));
     });
 
-    section(ui, tr!("Network", "Rede"), |ui| {
+    section(ui, 4, tr!("Network", "Rede"), |ui| {
         grid(ui, "settings_network", |ui| {
-            ui.label(tr!("Sign-in cookies", "Cookies de login"));
+            ui.label(theme::caps(tr!("Sign-in cookies", "Cookies de login")));
             ui.vertical(|ui| {
                 let current = s
                     .cookies_from_browser
@@ -294,14 +300,14 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                             );
                         }
                     });
-                ui.weak(tr!(
+                ui.label(theme::meta(tr!(
                     "Uses that browser's logins for sites that ask you to sign in.",
                     "Usa os logins desse navegador em sites que pedem login."
-                ));
+                )));
             });
             ui.end_row();
 
-            ui.label("Proxy");
+            ui.label(theme::caps("Proxy"));
             ui.add(
                 egui::TextEdit::singleline(&mut s.proxy)
                     .desired_width(300.0)
@@ -314,7 +320,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, tr!("Language", "Idioma"), |ui| {
+    section(ui, 5, tr!("Language", "Idioma"), |ui| {
         ui.horizontal(|ui| {
             ui.radio_value(
                 &mut s.language,
@@ -326,7 +332,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, "yt-dlp", |ui| {
+    section(ui, 6, "yt-dlp", |ui| {
         ui.horizontal(|ui| {
             ui.label(format!(
                 "{} {} ({})",
@@ -346,13 +352,13 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                 "Atualizar automaticamente (verifica uma vez por dia)"
             ),
         );
-        ui.weak(tr!("Sites change often. If downloads from a site stop working, an update usually fixes it.", "Os sites mudam com frequência. Se os downloads de um site pararem de funcionar, uma atualização costuma resolver."));
+        ui.label(theme::meta(tr!("Sites change often. If downloads from a site stop working, an update usually fixes it.", "Os sites mudam com frequência. Se os downloads de um site pararem de funcionar, uma atualização costuma resolver.")));
         ui.horizontal(|ui| {
             let working = matches!(p.update, UpdateStatus::Working);
             if ui
                 .add_enabled(
                     p.engine_ready && !working,
-                    egui::Button::new(tr!("Check for update", "Procurar atualização")),
+                    theme::button(tr!("Check for update", "Procurar atualização")),
                 )
                 .clicked()
             {
@@ -362,7 +368,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                 && ui
                     .add_enabled(
                         !working,
-                        egui::Button::new(tr!("Use bundled version", "Usar versão embutida")),
+                        theme::button(tr!("Use bundled version", "Usar versão embutida")),
                     )
                     .clicked()
             {
@@ -372,7 +378,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                 UpdateStatus::Idle => {}
                 UpdateStatus::Working => {
                     ui.spinner();
-                    ui.label(tr!("Checking…", "Verificando…"));
+                    ui.label(theme::caps(tr!("Checking…", "Verificando…")));
                 }
                 UpdateStatus::Done(msg) => {
                     ui.label(msg);
@@ -384,31 +390,36 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
-    section(ui, tr!("Storage", "Armazenamento"), |ui| {
+    section(ui, 7, tr!("Storage", "Armazenamento"), |ui| {
         ui.horizontal(|ui| {
-            ui.label(tr!("Settings and history:", "Configurações e histórico:"));
-            if ui.small_button(tr!("Open", "Abrir")).clicked() {
+            ui.label(theme::caps(tr!(
+                "Settings and history:",
+                "Configurações e histórico:"
+            )));
+            if ui.add(theme::button(tr!("Open", "Abrir"))).clicked() {
                 actions.push(Action::OpenFolder(p.data_dir.to_path_buf()));
             }
-            ui.add(egui::Label::new(RichText::new(fmt::path(p.data_dir)).monospace()).truncate());
+            ui.add(
+                egui::Label::new(theme::meta(fmt::path(p.data_dir)).color(theme::TEXT)).truncate(),
+            );
         });
         if p.portable {
-            ui.weak(tr!("Portable mode is on: everything is kept in the baixavideo-data folder next to the app.", "Modo portátil ativado: tudo fica na pasta baixavideo-data ao lado do app."));
+            ui.label(theme::meta(tr!("Portable mode is on: everything is kept in the baixavideo-data folder next to the app.", "Modo portátil ativado: tudo fica na pasta baixavideo-data ao lado do app.")));
         } else if let Some(candidate) = p.portable_candidate {
             let at = fmt::path(candidate.parent().unwrap_or(candidate));
-            ui.weak(tr!(
+            ui.label(theme::meta(tr!(
                 format!("To make baixavideo portable (e.g. on a USB stick), create a folder named baixavideo-data at {at} and restart."),
                 format!("Para deixar o baixavideo portátil (ex.: num pendrive), crie uma pasta chamada baixavideo-data em {at} e reinicie.")
-            ));
+            )));
         }
     });
 
     actions
 }
 
-fn section(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
-    ui.add_space(4.0);
-    ui.label(RichText::new(title).size(15.0).strong());
+fn section(ui: &mut egui::Ui, index: usize, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(6.0);
+    theme::section(ui, &format!("{index:02}"), title, |_| {});
     card(ui, add_contents);
 }
 
