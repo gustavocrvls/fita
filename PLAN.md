@@ -22,7 +22,7 @@ A cross-platform (Windows / macOS / Linux) desktop app for downloading videos an
 |---|---|---|
 | Language | Rust (stable, 2021+ edition) | Native binary per OS, no runtime, small and fast |
 | GUI | **`eframe` / `egui`** | Draws its own UI with the GPU, so no system UI toolkit or browser engine is needed. Simple to build with (the UI is redrawn each frame from app state), mature, and has good cross-platform support. Iced was the alternative: nicer default look, but more boilerplate |
-| Rendering backend | `glow` (OpenGL), with `wgpu` as a fallback option | `glow` gives the smallest binary and works on old hardware |
+| Rendering backend | `wgpu` (eframe 0.38's default: Metal / DirectX 12 / Vulkan) | `glow` (OpenGL) is an option if very old hardware turns out to matter |
 | yt-dlp | **Embed** the official yt-dlp **folder build** (`yt-dlp_macos.zip`, `yt-dlp_win.zip`, `yt-dlp_linux.zip`, …) and run it as a child process | yt-dlp is a Python program. Its standalone builds have Python built in, so the user installs nothing. Measured in M1: the one-file builds unpack themselves on every run, and macOS re-scans them each time (**~20 s per call**). The folder build is unpacked once and starts in **0.3 s** |
 | ffmpeg | **Embed** static ffmpeg + ffprobe 6.1.1 from [eugeneware/ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) (b6.1.1) | yt-dlp needs ffmpeg to merge best video + best audio and to convert to MP3. One source for every OS (yt-dlp/FFmpeg-Builds has no macOS builds). Windows ARM uses the x64 build through emulation. These builds are **GPL**: ship their license and a source link (M5) |
 | JavaScript runtime | **Embed QuickJS-NG 0.18.0 (`qjs`, ~1–2 MB)**. Measured in M1: YouTube's challenge takes **~2.8 s**, fast enough, so no Deno | yt-dlp needs an outside JS runtime to solve YouTube's challenges ([EJS wiki](https://github.com/yt-dlp/yt-dlp/wiki/EJS)). The challenge-solver scripts are already inside the official yt-dlp binaries, but the runtime is not. Supported runtimes are Deno (default, but ~40+ MB), Node ≥ 22, QuickJS / QuickJS-NG, and Bun (deprecated). QuickJS-NG versions before 0.12.0 can take minutes per video, so pin ≥ 0.12.0. If it's too slow in practice, switch to Deno ≥ 2.3.0 (the full `deno` binary, not `denort`) |
@@ -133,11 +133,15 @@ baixavideo/
 - [x] Status bar in the app: prepares binaries in the background and shows versions
 
 ### M2 — Core UI (2–3 days)
-- [ ] URL bar (paste + Enter; optionally read the clipboard when the window gets focus)
-- [ ] Preview card: thumbnail (fetched on a worker thread), title, uploader, duration
-- [ ] Format picker: presets ("Best", 1080p, 720p, "Audio – MP3", "Audio – M4A") plus an "Advanced" table of raw formats
-- [ ] Output folder picker (`rfd`), with the OS Downloads folder as the default
-- [ ] Download list: progress bar, speed, ETA, size, status, cancel / retry / open file / show in folder
+- [x] URL bar: pasting looks the link up right away; Enter and "Look up" work too. Lookups started before the downloader is ready wait for it; late results from an older lookup are ignored
+- [x] Preview card: thumbnail (egui_extras loaders, jpeg/png/webp), title, uploader, duration, site
+- [x] Format picker: Best, the video's own heights (up to 6), MP3, M4A, plus an "All formats" table (a video-only pick gets the best audio merged in)
+- [x] Output folder picker (`rfd`), with the OS Downloads folder as the default
+- [x] Download list: progress bar, %, size, speed, ETA, part N, post-processing step, cancel / retry / open / show in folder / remove / clear finished
+- [x] Closing the window cancels running downloads and waits up to 2 s for cleanup (verified: no files or processes left)
+- [x] Playlists are shown (title, count, first entries); downloading them is M3
+- [x] Debug-only dev mode (`src/dev.rs`): `BAIXAVIDEO_DEV_URL` / `_DOWNLOAD` / `_OUTPUT_DIR` / `_SHOTS` drive the UI and save screenshots, used to check every state
+- [ ] Not yet clicked by a person: folder dialog, Open, Show in folder, Retry (built and type-checked, but dev mode can't press them)
 
 ### M3 — Queue, playlists, settings (2 days)
 - [ ] `core::queue` with configurable parallel downloads (default 3)
@@ -175,7 +179,8 @@ baixavideo/
 - **macOS:** an unsigned app from the internet is blocked by Gatekeeper (the user right-clicks → Open the first time). Notarizing fixes it, but notarization requires the extracted yt-dlp/ffmpeg to be signed too. Sign them before embedding. Downloads to protected folders may trigger permission prompts.
 - **Linux:** the binary needs a desktop with X11 or Wayland and OpenGL drivers. Every desktop system has these, so it's not something the user installs. `rfd` with `xdg-portal` avoids a GTK dependency. Build against an old glibc for wide compatibility.
 - **Architecture:** embed arm64 binaries for Apple Silicon and Windows/Linux ARM builds.
-- **App killed while downloading:** yt-dlp runs in its own process group, so it keeps going if the app crashes. Kill running downloads on exit (M2), and consider a Job Object on Windows / `PR_SET_PDEATHSIG` on Linux.
+- **App killed while downloading:** a normal close cancels downloads (done in M2). A crash or force-quit still leaves yt-dlp running, because it has its own process group. Consider a Job Object on Windows / `PR_SET_PDEATHSIG` on Linux.
+- **Cross-checking from one OS:** thumbnail loading pulls in `ring` (C code), so `cargo clippy --target <other OS>` needs that OS's C toolchain. Check each OS natively in CI (M5).
 - **Antivirus:** an exe that writes other executables to disk can look suspicious to antivirus. Use only official yt-dlp/ffmpeg releases, verify their hashes, and sign the app.
 - **Filenames:** safe default `-o "%(title)s [%(id)s].%(ext)s"`, with `--restrict-filenames` as an option.
 
@@ -195,4 +200,4 @@ baixavideo/
 
 ## 7. Next step
 
-M0 and M1 are done. Next is **M2**: the core UI (URL bar → preview → format picker → download list), built on `engine::ytdlp`.
+M0–M2 are done. Next is **M3**: download queue with a concurrency limit, playlists, settings (incl. mp4/mkv container), portable data folder and history.
