@@ -368,7 +368,7 @@ fn save_to_row(ui: &mut egui::Ui, output_dir: &Path, action: &mut Option<Action>
 }
 
 fn download_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
-    ui.add_enabled(enabled, theme::primary_button(label))
+    theme::primary_action(ui, "download", label, tr!("Queued ✓", "Na fila ✓"), enabled)
         .on_disabled_hover_text(tr!(
             "The downloader is still getting ready, or nothing is selected.",
             "O downloader ainda está se preparando, ou nada foi selecionado."

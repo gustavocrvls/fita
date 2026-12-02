@@ -122,7 +122,8 @@ pub fn show(ui: &mut egui::Ui, items: &[Item]) -> Vec<Action> {
         }
     });
 
-    for item in items {
+    // Newest first; the queue itself still starts the oldest first.
+    for item in items.iter().rev() {
         card(ui, |ui| row(ui, item, &mut actions));
         ui.add_space(4.0);
     }

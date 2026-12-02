@@ -227,18 +227,111 @@ pub fn section(ui: &mut egui::Ui, title: &str, add_right: impl FnOnce(&mut egui:
     ui.add_space(4.0);
 }
 
-/// The accent button: one per screen (Download).
-pub fn primary_button(text: impl AsRef<str>) -> egui::Button<'static> {
-    egui::Button::new(
-        RichText::new(text.as_ref().to_uppercase())
-            .family(mono_medium())
-            .size(13.0)
-            .extra_letter_spacing(1.0)
-            .color(ON_ACCENT),
-    )
-    .fill(ACCENT)
-    .stroke(Stroke::NONE)
-    .min_size(egui::vec2(160.0, 38.0))
+const ACCENT_HOVER: Color32 = Color32::from_rgb(0xe2, 0xff, 0x70);
+const ACCENT_PRESSED: Color32 = Color32::from_rgb(0xa8, 0xcc, 0x2a);
+/// How long the click pulse and the confirmation label last, in seconds.
+const PULSE_SECS: f64 = 0.55;
+const CONFIRM_SECS: f64 = 1.3;
+
+fn feedback_id(id_salt: &str) -> egui::Id {
+    egui::Id::NULL.with(("primary-feedback", id_salt))
+}
+
+/// Plays the click feedback of a [`primary_action`] as if it was clicked
+/// (used by the debug dev mode).
+#[cfg(debug_assertions)]
+pub fn trigger_feedback(ctx: &egui::Context, id_salt: &str) {
+    let now = ctx.input(|i| i.time);
+    ctx.data_mut(|d| d.insert_temp(feedback_id(id_salt), now));
+}
+
+/// The accent button (one per screen: Download). It sinks while pressed;
+/// a click sends out a fading outline pulse and shows `done_label` briefly.
+pub fn primary_action(
+    ui: &mut egui::Ui,
+    id_salt: &str,
+    label: &str,
+    done_label: &str,
+    enabled: bool,
+) -> egui::Response {
+    let key = feedback_id(id_salt);
+    let now = ui.input(|i| i.time);
+    let since = ui
+        .data(|d| d.get_temp::<f64>(key))
+        .map(|t| now - t)
+        .filter(|s| (0.0..CONFIRM_SECS).contains(s));
+    let text = if since.is_some() { done_label } else { label };
+
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        &text.to_uppercase(),
+        0.0,
+        egui::TextFormat {
+            font_id: FontId::new(13.0, mono_medium()),
+            extra_letter_spacing: 1.0,
+            color: if enabled { ON_ACCENT } else { MUTED },
+            ..Default::default()
+        },
+    );
+    let galley = ui.painter().layout_job(job);
+    // Sized for the longer label, so it doesn't jump when the text swaps.
+    let width = (galley.size().x + 48.0)
+        .max(160.0)
+        .max(done_label.chars().count() as f32 * 9.5 + 48.0);
+    let size = egui::vec2(width, 38.0);
+
+    let response = ui
+        .add_enabled_ui(enabled, |ui| {
+            let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+            if response.clicked() {
+                ui.data_mut(|d| d.insert_temp(key, now));
+            }
+            let pressed = response.is_pointer_button_down_on();
+            let fill = match (enabled, pressed, response.hovered()) {
+                (false, ..) => RAISED,
+                (true, true, _) => ACCENT_PRESSED,
+                (true, false, true) => ACCENT_HOVER,
+                _ => ACCENT,
+            };
+            // Sink by a pixel while held down.
+            let body = if pressed {
+                rect.shrink(1.5).translate(egui::vec2(0.0, 1.0))
+            } else {
+                rect
+            };
+            let painter = ui.painter();
+            painter.rect_filled(body, RADIUS, fill);
+            if !enabled {
+                painter.rect_stroke(
+                    body,
+                    RADIUS,
+                    Stroke::new(1.0, LINE_STRONG),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            painter.galley(
+                body.center() - galley.size() / 2.0,
+                galley.clone(),
+                ON_ACCENT,
+            );
+
+            if let Some(t) = since.filter(|t| *t < PULSE_SECS) {
+                let k = (t / PULSE_SECS) as f32;
+                let ease = 1.0 - (1.0 - k).powi(3);
+                painter.rect_stroke(
+                    rect.expand(2.0 + 12.0 * ease),
+                    RADIUS,
+                    Stroke::new(1.5, ACCENT.gamma_multiply(1.0 - k)),
+                    egui::StrokeKind::Outside,
+                );
+            }
+            response.on_hover_cursor(egui::CursorIcon::PointingHand)
+        })
+        .inner;
+    if since.is_some() {
+        ui.ctx().request_repaint();
+    }
+    response
 }
 
 /// Uppercase mono button for secondary actions.

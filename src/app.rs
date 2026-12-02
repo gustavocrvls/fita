@@ -469,6 +469,7 @@ impl App {
         }
         if dev.download && matches!(self.lookup, Lookup::Loaded { .. }) && self.bins().is_some() {
             dev.download = false;
+            theme::trigger_feedback(ctx, "download");
             match &self.lookup {
                 Lookup::Loaded { info, .. } if info.is_playlist() => {
                     self.download_selected_entries()
