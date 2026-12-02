@@ -161,11 +161,11 @@ baixavideo/
 
 ### UI restyle (added after M3)
 - [x] `src/ui/theme.rs`: Geist for content + Geist Mono for labels, numbers, buttons, tabs and status (embedded, OFL, `assets/fonts/`); near-black palette, hairline borders, square corners, one lime accent (selection, progress, primary button, "done"); numbered section headers, `01 BAIXAR`-style tabs
-- Light theme not done yet (see M4)
+- Light theme: same layout on warm off-white; lime stays as a fill, a deep olive replaces it for text and thin lines
 
 ### M4 — Polish (1–2 days)
 - [ ] Clear error messages (unsupported URL, private video, geo-blocked, needs login, no network)
-- [ ] Light/dark theme following the OS (`eframe` reports the system theme)
+- [x] Light/dark theme following the OS, or forced in Settings → Aparência
 - [ ] Bundle a font that covers accents and CJK/emoji in video titles. egui's default font doesn't cover everything
 - [x] i18n: Portuguese (pt-BR) + English. `tr!("en", "pt")` next to each string (`src/i18n.rs`), including engine error messages. Settings → Language: Automatic (Portuguese if it is anywhere in the system's language list), Português, English
 - [ ] System notification when a download finishes
@@ -212,4 +212,4 @@ baixavideo/
 
 ## 7. Next step
 
-M0–M3 are done. Next is **M4**: polish (light/dark theme, a font for emoji/CJK titles, pt-BR, notifications, icon).
+M0–M3 are done. Next is **M4**: polish (a font for emoji/CJK titles, pt-BR, notifications, icon).

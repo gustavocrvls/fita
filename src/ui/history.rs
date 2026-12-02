@@ -39,7 +39,7 @@ pub fn show(
                 if ui
                     .add(
                         theme::button(tr!("Yes, clear", "Sim, limpar"))
-                            .stroke(egui::Stroke::new(1.0, theme::ERROR)),
+                            .stroke(egui::Stroke::new(1.0, theme::error())),
                     )
                     .clicked()
                 {

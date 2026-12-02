@@ -8,8 +8,8 @@ use baixavideo::engine::{
         AudioFormat, Container, Subtitles, DEFAULT_MUSIC_TEMPLATE, DEFAULT_TEMPLATE, MP3_BITRATES,
     },
 };
-use baixavideo::i18n::Language;
 use baixavideo::tr;
+use baixavideo::{engine::settings::Appearance, i18n::Language};
 use eframe::egui::{self, RichText};
 
 use super::{card, fmt, theme};
@@ -118,7 +118,7 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                     actions.push(Action::UseDownloadsFolder);
                 }
                 ui.add(
-                    egui::Label::new(theme::meta(fmt::path(p.output_dir)).color(theme::TEXT))
+                    egui::Label::new(theme::meta(fmt::path(p.output_dir)).color(theme::text()))
                         .truncate(),
                 );
             });
@@ -345,6 +345,18 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
         });
     });
 
+    section(ui, tr!("Appearance", "Aparência"), |ui| {
+        ui.horizontal(|ui| {
+            ui.radio_value(
+                &mut s.appearance,
+                Appearance::System,
+                tr!("Automatic (system)", "Automático (sistema)"),
+            );
+            ui.radio_value(&mut s.appearance, Appearance::Dark, tr!("Dark", "Escuro"));
+            ui.radio_value(&mut s.appearance, Appearance::Light, tr!("Light", "Claro"));
+        });
+    });
+
     section(ui, "yt-dlp", |ui| {
         ui.horizontal(|ui| {
             ui.label(format!(
@@ -413,7 +425,8 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
                 actions.push(Action::OpenFolder(p.data_dir.to_path_buf()));
             }
             ui.add(
-                egui::Label::new(theme::meta(fmt::path(p.data_dir)).color(theme::TEXT)).truncate(),
+                egui::Label::new(theme::meta(fmt::path(p.data_dir)).color(theme::text()))
+                    .truncate(),
             );
         });
         if p.portable {

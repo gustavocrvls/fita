@@ -59,6 +59,7 @@ pub struct Settings {
     /// Empty: no proxy.
     pub proxy: String,
     pub language: crate::i18n::Language,
+    pub appearance: Appearance,
     // Music (audio-only downloads)
     pub audio_format: AudioFormat,
     /// See [`MP3_BITRATES`]; 0 is the best variable bitrate.
@@ -68,6 +69,17 @@ pub struct Settings {
     pub music_template: String,
     /// Check for a new yt-dlp at most once a day and install it.
     pub auto_update_ytdlp: bool,
+}
+
+/// Dark or light colors.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    /// Follow the system.
+    #[default]
+    System,
+    Dark,
+    Light,
 }
 
 impl Default for Settings {
@@ -85,6 +97,7 @@ impl Default for Settings {
             cookies_from_browser: None,
             proxy: String::new(),
             language: crate::i18n::Language::Auto,
+            appearance: Appearance::System,
             audio_format: AudioFormat::Mp3,
             mp3_bitrate: 0,
             music_tags: true,

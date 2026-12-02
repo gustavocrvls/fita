@@ -117,6 +117,7 @@ impl App {
         let data_dir = paths::data_dir();
         let settings = Settings::load(&data_dir);
         i18n::set(settings.language);
+        theme::set_appearance(&cc.egui_ctx, settings.appearance);
         let (tx, events) = mpsc::channel();
         let app = Self {
             ctx: cc.egui_ctx.clone(),
@@ -446,6 +447,9 @@ impl App {
         if self.settings.language != self.saved_settings.language {
             i18n::set(self.settings.language);
         }
+        if self.settings.appearance != self.saved_settings.appearance {
+            theme::set_appearance(&self.ctx, self.settings.appearance);
+        }
         if self.settings != self.saved_settings && self.settings.save(&self.data_dir).is_ok() {
             self.saved_settings = self.settings.clone();
         }
@@ -517,7 +521,7 @@ impl App {
             ui.label(theme::title("baixavideo", 20.0));
             ui.add_space(4.0);
             ui.label(
-                theme::caps(tr!("video downloader", "baixador de vídeos")).color(theme::FAINT),
+                theme::caps(tr!("video downloader", "baixador de vídeos")).color(theme::faint()),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 22.0;
@@ -592,7 +596,7 @@ impl App {
     fn status_bar(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| match &self.engine {
             Engine::Preparing => {
-                ui.add(egui::Spinner::new().size(12.0).color(theme::ACCENT));
+                ui.add(egui::Spinner::new().size(12.0).color(theme::accent_ink()));
                 ui.label(theme::caps(tr!(
                     "Preparing the downloader — the first launch can take up to a minute",
                     "Preparando o downloader — a primeira abertura pode levar até um minuto"
@@ -602,8 +606,12 @@ impl App {
                 bins,
                 yt_dlp_version,
             } => {
-                ui.label(egui::RichText::new("●").size(9.0).color(theme::ACCENT));
-                ui.label(theme::caps(tr!("Ready", "Pronto")).color(theme::TEXT));
+                ui.label(
+                    egui::RichText::new("●")
+                        .size(9.0)
+                        .color(theme::accent_ink()),
+                );
+                ui.label(theme::caps(tr!("Ready", "Pronto")).color(theme::text()));
                 ui.add_space(6.0);
                 let check = |found: bool| if found { "ok" } else { "—" };
                 ui.label(
@@ -635,7 +643,7 @@ impl App {
                     ui.label(
                         theme::meta(format!("·  {notice}"))
                             .size(11.0)
-                            .color(theme::ACCENT),
+                            .color(theme::accent_ink()),
                     );
                 }
                 if running + queued > 0 {
@@ -741,6 +749,7 @@ fn launch(bins: &Binaries, tx: &Sender<Event>, ctx: &egui::Context, item: &mut I
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        theme::sync(ctx);
         #[cfg(debug_assertions)]
         self.dev_tick(ctx);
         #[cfg(not(debug_assertions))]
@@ -822,7 +831,7 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let edge = |margin: egui::Margin| egui::Frame::new().fill(theme::BG).inner_margin(margin);
+        let edge = |margin: egui::Margin| egui::Frame::new().fill(theme::bg()).inner_margin(margin);
         egui::Panel::bottom("status")
             .frame(edge(egui::Margin::symmetric(20, 7)))
             .show(ui, |ui| self.status_bar(ui));
@@ -831,7 +840,7 @@ impl eframe::App for App {
             .show(ui, |ui| self.header(ui));
 
         let page = egui::Frame::new()
-            .fill(theme::BG)
+            .fill(theme::bg())
             .inner_margin(egui::Margin {
                 left: 20,
                 right: 20,

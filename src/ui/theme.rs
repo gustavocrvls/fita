@@ -1,10 +1,16 @@
 //! The look: Geist for content, Geist Mono for labels, numbers and chrome.
-//! Near-black, hairline borders, square corners, one accent color.
+//! Near-black (or warm off-white), hairline borders, square corners, one
+//! accent color.
 //!
 //! Fonts are embedded (OFL, see `assets/fonts/OFL-Geist.txt`), so the app
 //! looks the same everywhere and needs nothing installed.
 
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+
+use baixavideo::engine::settings::Appearance;
 
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, RichText, Stroke,
@@ -13,19 +19,121 @@ use eframe::egui::{
 
 // ---- palette -------------------------------------------------------------
 
-pub const BG: Color32 = Color32::from_rgb(0x0a, 0x0a, 0x0b);
-pub const PANEL: Color32 = Color32::from_rgb(0x10, 0x10, 0x12);
-pub const FIELD: Color32 = Color32::from_rgb(0x06, 0x06, 0x07);
-pub const RAISED: Color32 = Color32::from_rgb(0x17, 0x17, 0x1a);
-pub const LINE: Color32 = Color32::from_rgb(0x24, 0x24, 0x28);
-pub const LINE_STRONG: Color32 = Color32::from_rgb(0x36, 0x36, 0x3c);
-pub const TEXT: Color32 = Color32::from_rgb(0xed, 0xed, 0xef);
-pub const MUTED: Color32 = Color32::from_rgb(0x8c, 0x8c, 0x95);
-pub const FAINT: Color32 = Color32::from_rgb(0x56, 0x56, 0x5e);
-/// The one accent: selection, progress, primary buttons, "done".
-pub const ACCENT: Color32 = Color32::from_rgb(0xd4, 0xff, 0x3a);
-pub const ON_ACCENT: Color32 = Color32::from_rgb(0x0a, 0x0a, 0x0b);
-pub const ERROR: Color32 = Color32::from_rgb(0xff, 0x5f, 0x57);
+/// Every color the UI uses. Two of them: [`DARK`] and [`LIGHT`].
+pub struct Palette {
+    pub bg: Color32,
+    pub panel: Color32,
+    /// Text fields: darker than the panel when dark, white when light.
+    pub field: Color32,
+    pub raised: Color32,
+    pub hover: Color32,
+    pub line: Color32,
+    pub line_strong: Color32,
+    pub text: Color32,
+    pub muted: Color32,
+    pub faint: Color32,
+    /// The accent as a fill (primary button, selected chips), under
+    /// `on_accent` text.
+    pub accent: Color32,
+    pub accent_hover: Color32,
+    pub accent_pressed: Color32,
+    pub on_accent: Color32,
+    /// The accent as text and thin lines on the background. Lime is
+    /// unreadable on white, so the light theme uses a deep olive.
+    pub accent_ink: Color32,
+    pub error: Color32,
+}
+
+const fn rgb(hex: u32) -> Color32 {
+    Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+}
+
+pub const DARK: Palette = Palette {
+    bg: rgb(0x0a0a0b),
+    panel: rgb(0x101012),
+    field: rgb(0x060607),
+    raised: rgb(0x17171a),
+    hover: rgb(0x202024),
+    line: rgb(0x242428),
+    line_strong: rgb(0x36363c),
+    text: rgb(0xededef),
+    muted: rgb(0x8c8c95),
+    faint: rgb(0x56565e),
+    accent: rgb(0xd4ff3a),
+    accent_hover: rgb(0xe2ff70),
+    accent_pressed: rgb(0xa8cc2a),
+    on_accent: rgb(0x0a0a0b),
+    accent_ink: rgb(0xd4ff3a),
+    error: rgb(0xff5f57),
+};
+
+pub const LIGHT: Palette = Palette {
+    bg: rgb(0xf3f3f0),
+    panel: rgb(0xfbfbf9),
+    field: rgb(0xffffff),
+    raised: rgb(0xecece8),
+    hover: rgb(0xe2e2dd),
+    line: rgb(0xdfdfda),
+    line_strong: rgb(0xc4c4be),
+    text: rgb(0x141416),
+    muted: rgb(0x5e5e66),
+    faint: rgb(0x8e8e96),
+    accent: rgb(0xd4ff3a),
+    accent_hover: rgb(0xc8f526),
+    accent_pressed: rgb(0xb4dc1e),
+    on_accent: rgb(0x0a0a0b),
+    accent_ink: rgb(0x4a6a00),
+    error: rgb(0xd0342c),
+};
+
+static IS_LIGHT: AtomicBool = AtomicBool::new(false);
+
+/// The palette of the theme egui is showing this frame.
+pub fn palette() -> &'static Palette {
+    if IS_LIGHT.load(Ordering::Relaxed) {
+        &LIGHT
+    } else {
+        &DARK
+    }
+}
+
+/// Call at the start of each frame: follows egui's current theme (which
+/// follows the system unless the user picked one).
+pub fn sync(ctx: &egui::Context) {
+    IS_LIGHT.store(ctx.theme() == egui::Theme::Light, Ordering::Relaxed);
+}
+
+/// Dark, light, or follow the system.
+pub fn set_appearance(ctx: &egui::Context, appearance: Appearance) {
+    ctx.set_theme(match appearance {
+        Appearance::System => egui::ThemePreference::System,
+        Appearance::Dark => egui::ThemePreference::Dark,
+        Appearance::Light => egui::ThemePreference::Light,
+    });
+    sync(ctx);
+}
+
+macro_rules! colors {
+    ($($name:ident),*) => {$(
+        pub fn $name() -> Color32 {
+            palette().$name
+        }
+    )*};
+}
+colors!(
+    bg,
+    panel,
+    raised,
+    line,
+    line_strong,
+    text,
+    muted,
+    faint,
+    accent,
+    on_accent,
+    accent_ink,
+    error
+);
 
 const RADIUS: u8 = 2;
 
@@ -108,57 +216,64 @@ pub fn apply(ctx: &egui::Context) {
         s.button_padding = egui::vec2(12.0, 6.0);
         s.interact_size.y = 30.0;
         s.menu_margin = egui::Margin::same(6);
-
-        let v = &mut style.visuals;
-        *v = egui::Visuals::dark();
-        v.panel_fill = BG;
-        v.window_fill = PANEL;
-        v.window_stroke = Stroke::new(1.0, LINE_STRONG);
-        v.window_corner_radius = CornerRadius::same(RADIUS);
-        v.menu_corner_radius = CornerRadius::same(RADIUS);
-        v.window_shadow = egui::Shadow::NONE;
-        v.popup_shadow = egui::Shadow::NONE;
-        v.extreme_bg_color = FIELD;
-        v.faint_bg_color = PANEL;
-        v.hyperlink_color = ACCENT;
-        v.error_fg_color = ERROR;
-        v.warn_fg_color = ACCENT;
-        v.selection.bg_fill = ACCENT;
-        // Text on selected labels and chips.
-        v.selection.stroke = Stroke::new(1.0, ON_ACCENT);
-        v.text_cursor.stroke = Stroke::new(2.0, ACCENT);
-        v.slider_trailing_fill = true;
-
-        let radius = CornerRadius::same(RADIUS);
-        let w = &mut v.widgets;
-        w.noninteractive.bg_fill = PANEL;
-        w.noninteractive.weak_bg_fill = PANEL;
-        w.noninteractive.bg_stroke = Stroke::new(1.0, LINE);
-        w.noninteractive.fg_stroke = Stroke::new(1.0, TEXT);
-        w.inactive.bg_fill = RAISED;
-        w.inactive.weak_bg_fill = RAISED;
-        w.inactive.bg_stroke = Stroke::new(1.0, LINE_STRONG);
-        w.inactive.fg_stroke = Stroke::new(1.0, TEXT);
-        w.hovered.bg_fill = Color32::from_rgb(0x20, 0x20, 0x24);
-        w.hovered.weak_bg_fill = Color32::from_rgb(0x20, 0x20, 0x24);
-        w.hovered.bg_stroke = Stroke::new(1.0, MUTED);
-        w.hovered.fg_stroke = Stroke::new(1.0, TEXT);
-        w.active.bg_fill = RAISED;
-        w.active.weak_bg_fill = RAISED;
-        w.active.bg_stroke = Stroke::new(1.0, ACCENT);
-        w.active.fg_stroke = Stroke::new(1.0, ACCENT);
-        w.open = w.hovered;
-        for state in [
-            &mut w.noninteractive,
-            &mut w.inactive,
-            &mut w.hovered,
-            &mut w.active,
-            &mut w.open,
-        ] {
-            state.corner_radius = radius;
-            state.expansion = 0.0;
-        }
     });
+    ctx.style_mut_of(egui::Theme::Dark, |style| {
+        style.visuals = visuals(&DARK, egui::Visuals::dark());
+    });
+    ctx.style_mut_of(egui::Theme::Light, |style| {
+        style.visuals = visuals(&LIGHT, egui::Visuals::light());
+    });
+}
+
+fn visuals(p: &Palette, mut v: egui::Visuals) -> egui::Visuals {
+    v.panel_fill = p.bg;
+    v.window_fill = p.panel;
+    v.window_stroke = Stroke::new(1.0, p.line_strong);
+    v.window_corner_radius = CornerRadius::same(RADIUS);
+    v.menu_corner_radius = CornerRadius::same(RADIUS);
+    v.window_shadow = egui::Shadow::NONE;
+    v.popup_shadow = egui::Shadow::NONE;
+    v.extreme_bg_color = p.field;
+    v.faint_bg_color = p.panel;
+    v.hyperlink_color = p.accent_ink;
+    v.error_fg_color = p.error;
+    v.warn_fg_color = p.accent_ink;
+    v.selection.bg_fill = p.accent;
+    // Text on selected labels and chips.
+    v.selection.stroke = Stroke::new(1.0, p.on_accent);
+    v.text_cursor.stroke = Stroke::new(2.0, p.accent_ink);
+    v.slider_trailing_fill = true;
+
+    let radius = CornerRadius::same(RADIUS);
+    let w = &mut v.widgets;
+    w.noninteractive.bg_fill = p.panel;
+    w.noninteractive.weak_bg_fill = p.panel;
+    w.noninteractive.bg_stroke = Stroke::new(1.0, p.line);
+    w.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
+    w.inactive.bg_fill = p.raised;
+    w.inactive.weak_bg_fill = p.raised;
+    w.inactive.bg_stroke = Stroke::new(1.0, p.line_strong);
+    w.inactive.fg_stroke = Stroke::new(1.0, p.text);
+    w.hovered.bg_fill = p.hover;
+    w.hovered.weak_bg_fill = p.hover;
+    w.hovered.bg_stroke = Stroke::new(1.0, p.muted);
+    w.hovered.fg_stroke = Stroke::new(1.0, p.text);
+    w.active.bg_fill = p.raised;
+    w.active.weak_bg_fill = p.raised;
+    w.active.bg_stroke = Stroke::new(1.0, p.accent_ink);
+    w.active.fg_stroke = Stroke::new(1.0, p.accent_ink);
+    w.open = w.hovered;
+    for state in [
+        &mut w.noninteractive,
+        &mut w.inactive,
+        &mut w.hovered,
+        &mut w.active,
+        &mut w.open,
+    ] {
+        state.corner_radius = radius;
+        state.expansion = 0.0;
+    }
+    v
 }
 
 // ---- text ----------------------------------------------------------------
@@ -169,7 +284,7 @@ pub fn caps(text: impl AsRef<str>) -> RichText {
         .family(FontFamily::Monospace)
         .size(11.0)
         .extra_letter_spacing(0.9)
-        .color(MUTED)
+        .color(muted())
 }
 
 /// Mono text in the muted color: sizes, times, paths, counts.
@@ -177,12 +292,15 @@ pub fn meta(text: impl Into<String>) -> RichText {
     RichText::new(text)
         .family(FontFamily::Monospace)
         .size(12.0)
-        .color(MUTED)
+        .color(muted())
 }
 
 /// Content titles (video names) in Geist Medium.
 pub fn title(text: impl Into<String>, size: f32) -> RichText {
-    RichText::new(text).family(medium()).size(size).color(TEXT)
+    RichText::new(text)
+        .family(medium())
+        .size(size)
+        .color(palette().text)
 }
 
 // ---- widgets -------------------------------------------------------------
@@ -190,8 +308,8 @@ pub fn title(text: impl Into<String>, size: f32) -> RichText {
 /// A bordered box on the page.
 pub fn card(ui: &mut egui::Ui, add_contents: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new()
-        .fill(PANEL)
-        .stroke(Stroke::new(1.0, LINE))
+        .fill(panel())
+        .stroke(Stroke::new(1.0, line()))
         .corner_radius(RADIUS)
         .inner_margin(16.0)
         .show(ui, |ui| {
@@ -210,7 +328,7 @@ pub fn section(ui: &mut egui::Ui, title: &str, add_right: impl FnOnce(&mut egui:
                 .family(mono_medium())
                 .size(12.0)
                 .extra_letter_spacing(1.2)
-                .color(TEXT),
+                .color(palette().text),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             add_right(ui);
@@ -219,7 +337,7 @@ pub fn section(ui: &mut egui::Ui, title: &str, add_right: impl FnOnce(&mut egui:
                 ui.painter().hline(
                     (rect.left() + 6.0)..=(rect.right() - 6.0),
                     rect.center().y,
-                    Stroke::new(1.0, LINE),
+                    Stroke::new(1.0, line()),
                 );
             }
         });
@@ -227,8 +345,6 @@ pub fn section(ui: &mut egui::Ui, title: &str, add_right: impl FnOnce(&mut egui:
     ui.add_space(4.0);
 }
 
-const ACCENT_HOVER: Color32 = Color32::from_rgb(0xe2, 0xff, 0x70);
-const ACCENT_PRESSED: Color32 = Color32::from_rgb(0xa8, 0xcc, 0x2a);
 /// How long the click pulse and the confirmation label last, in seconds.
 const PULSE_SECS: f64 = 0.55;
 const CONFIRM_SECS: f64 = 1.3;
@@ -269,7 +385,7 @@ pub fn primary_action(
         egui::TextFormat {
             font_id: FontId::new(13.0, mono_medium()),
             extra_letter_spacing: 1.0,
-            color: if enabled { ON_ACCENT } else { MUTED },
+            color: if enabled { on_accent() } else { muted() },
             ..Default::default()
         },
     );
@@ -288,10 +404,10 @@ pub fn primary_action(
             }
             let pressed = response.is_pointer_button_down_on();
             let fill = match (enabled, pressed, response.hovered()) {
-                (false, ..) => RAISED,
-                (true, true, _) => ACCENT_PRESSED,
-                (true, false, true) => ACCENT_HOVER,
-                _ => ACCENT,
+                (false, ..) => raised(),
+                (true, true, _) => palette().accent_pressed,
+                (true, false, true) => palette().accent_hover,
+                _ => accent(),
             };
             // Sink by a pixel while held down.
             let body = if pressed {
@@ -305,14 +421,14 @@ pub fn primary_action(
                 painter.rect_stroke(
                     body,
                     RADIUS,
-                    Stroke::new(1.0, LINE_STRONG),
+                    Stroke::new(1.0, line_strong()),
                     egui::StrokeKind::Inside,
                 );
             }
             painter.galley(
                 body.center() - galley.size() / 2.0,
                 galley.clone(),
-                ON_ACCENT,
+                on_accent(),
             );
 
             if let Some(t) = since.filter(|t| *t < PULSE_SECS) {
@@ -321,7 +437,7 @@ pub fn primary_action(
                 painter.rect_stroke(
                     rect.expand(2.0 + 12.0 * ease),
                     RADIUS,
-                    Stroke::new(1.5, ACCENT.gamma_multiply(1.0 - k)),
+                    Stroke::new(1.5, accent_ink().gamma_multiply(1.0 - k)),
                     egui::StrokeKind::Outside,
                 );
             }
@@ -351,7 +467,7 @@ pub fn chip(text: impl Into<String>) -> RichText {
 
 /// Header tab: `BAIXAR` with an accent underline when selected.
 pub fn tab(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
-    let color = if selected { TEXT } else { MUTED };
+    let color = if selected { text() } else { muted() };
     let mut job = egui::text::LayoutJob::default();
     let format = |family: FontFamily, color: Color32| egui::TextFormat {
         font_id: FontId::new(12.0, family),
@@ -364,9 +480,9 @@ pub fn tab(ui: &mut egui::Ui, selected: bool, label: &str) -> egui::Response {
     let rect = response.rect;
     if selected || response.hovered() {
         let stroke = if selected {
-            Stroke::new(2.0, ACCENT)
+            Stroke::new(2.0, accent_ink())
         } else {
-            Stroke::new(1.0, LINE_STRONG)
+            Stroke::new(1.0, line_strong())
         };
         ui.painter()
             .hline(rect.x_range(), rect.bottom() + 5.0, stroke);
@@ -380,7 +496,7 @@ pub fn progress(ui: &mut egui::Ui, fraction: f32, animate: bool) {
         egui::ProgressBar::new(fraction)
             .desired_height(3.0)
             .corner_radius(0.0)
-            .fill(ACCENT)
+            .fill(accent_ink())
             .animate(animate),
     );
 }
@@ -388,11 +504,11 @@ pub fn progress(ui: &mut egui::Ui, fraction: f32, animate: bool) {
 /// Bordered mono tag, e.g. the format of a download: `[ MP3 ]`.
 pub fn tag(ui: &mut egui::Ui, text: impl AsRef<str>) {
     egui::Frame::new()
-        .stroke(Stroke::new(1.0, LINE_STRONG))
+        .stroke(Stroke::new(1.0, line_strong()))
         .corner_radius(RADIUS)
         .inner_margin(egui::Margin::symmetric(6, 2))
         .show(ui, |ui| {
-            ui.label(caps(text).color(TEXT).size(10.5));
+            ui.label(caps(text).color(palette().text).size(10.5));
         });
 }
 
@@ -413,7 +529,7 @@ pub fn text_field(ui: &mut egui::Ui, field: egui::TextEdit<'_>) -> egui::Respons
         ui.painter().rect_stroke(
             response.rect,
             RADIUS,
-            Stroke::new(1.0, ACCENT),
+            Stroke::new(1.0, accent_ink()),
             egui::StrokeKind::Inside,
         );
     }

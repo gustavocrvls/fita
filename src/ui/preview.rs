@@ -97,7 +97,7 @@ pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
     card(ui, |ui| match props.lookup {
         Lookup::Idle => {
             ui.add_space(28.0);
-            ui.label(caps(tr!("Ready", "Pronto")).color(theme::ACCENT));
+            ui.label(caps(tr!("Ready", "Pronto")).color(theme::accent_ink()));
             ui.add_space(2.0);
             ui.label(theme::title(
                 tr!("Paste a link to get started.", "Cole um link para começar."),
@@ -112,13 +112,13 @@ pub fn show(ui: &mut egui::Ui, props: Props<'_>) -> Option<Action> {
         }
         Lookup::Loading { url } => {
             ui.horizontal(|ui| {
-                ui.add(egui::Spinner::new().size(14.0).color(theme::ACCENT));
-                ui.label(caps(tr!("Looking up the link", "Buscando o link")).color(theme::TEXT));
+                ui.add(egui::Spinner::new().size(14.0).color(theme::accent_ink()));
+                ui.label(caps(tr!("Looking up the link", "Buscando o link")).color(theme::text()));
             });
             ui.add(egui::Label::new(meta(url)).truncate());
         }
         Lookup::Failed { url, error } => {
-            ui.label(caps(tr!("Error", "Erro")).color(theme::ERROR));
+            ui.label(caps(tr!("Error", "Erro")).color(theme::error()));
             ui.label(theme::title(error.to_string(), 16.0));
             ui.add(egui::Label::new(meta(url)).truncate());
         }
@@ -277,7 +277,7 @@ fn playlist(
             for (i, (entry, checked)) in entries.iter().zip(selected.iter_mut()).enumerate() {
                 ui.horizontal(|ui| {
                     ui.checkbox(checked, "");
-                    ui.label(meta(format!("{:03}", i + 1)).color(theme::FAINT));
+                    ui.label(meta(format!("{:03}", i + 1)).color(theme::faint()));
                     ui.add(
                         egui::Label::new(
                             entry
@@ -394,7 +394,7 @@ fn save_to_row(ui: &mut egui::Ui, output_dir: &Path, action: &mut Option<Action>
             *action = Some(Action::ChangeFolder);
         }
         // Last in the row, so a long path is shortened instead of widening the layout.
-        ui.add(egui::Label::new(meta(fmt::path(output_dir)).color(theme::TEXT)).truncate())
+        ui.add(egui::Label::new(meta(fmt::path(output_dir)).color(theme::text())).truncate())
             .on_hover_text(output_dir.display().to_string());
     });
 }

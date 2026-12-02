@@ -205,12 +205,12 @@ fn row(ui: &mut egui::Ui, item: &Item, actions: &mut Vec<Action>) {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             ui.horizontal(|ui| {
-                ui.label(caps(tr!("Saved", "Salvo")).color(theme::ACCENT));
+                ui.label(caps(tr!("Saved", "Salvo")).color(theme::accent_ink()));
                 ui.add(egui::Label::new(meta(name)).truncate());
             });
         }
         Status::Failed(message) => {
-            ui.label(caps(tr!("Failed", "Falhou")).color(theme::ERROR));
+            ui.label(caps(tr!("Failed", "Falhou")).color(theme::error()));
             ui.label(message);
         }
         Status::Cancelled => {
