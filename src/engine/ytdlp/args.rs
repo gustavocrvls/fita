@@ -8,9 +8,9 @@ use crate::engine::binaries::Binaries;
 
 /// Prefixes that mark the lines we ask yt-dlp to print, so they can't be
 /// confused with anything else on its output.
-pub const PROGRESS_TAG: &str = "[baixavideo:progress]";
-pub const POSTPROCESS_TAG: &str = "[baixavideo:postprocess]";
-pub const FILE_TAG: &str = "[baixavideo:file]";
+pub const PROGRESS_TAG: &str = "[fita:progress]";
+pub const POSTPROCESS_TAG: &str = "[fita:postprocess]";
+pub const FILE_TAG: &str = "[fita:file]";
 
 pub const DEFAULT_TEMPLATE: &str = "%(title)s [%(id)s].%(ext)s";
 /// "Artist - Song.mp3". `artist`/`track` come from the site (YouTube Music)

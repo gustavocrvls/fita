@@ -2,15 +2,15 @@
 
 use std::path::Path;
 
-use baixavideo::engine::{
+use eframe::egui::{self, RichText};
+use fita::engine::{
     settings::{Quality, Settings, BROWSERS, MAX_PARALLEL},
     ytdlp::{
         AudioFormat, Container, Subtitles, DEFAULT_MUSIC_TEMPLATE, DEFAULT_TEMPLATE, MP3_BITRATES,
     },
 };
-use baixavideo::tr;
-use baixavideo::{engine::settings::Appearance, i18n::Language};
-use eframe::egui::{self, RichText};
+use fita::tr;
+use fita::{engine::settings::Appearance, i18n::Language};
 
 use super::{card, fmt, theme};
 
@@ -430,12 +430,15 @@ pub fn show(ui: &mut egui::Ui, p: Props<'_>) -> Vec<Action> {
             );
         });
         if p.portable {
-            ui.label(theme::meta(tr!("Portable mode is on: everything is kept in the baixavideo-data folder next to the app.", "Modo portátil ativado: tudo fica na pasta baixavideo-data ao lado do app.")));
+            ui.label(theme::meta(tr!(
+                "Portable mode is on: everything is kept in the fita-data folder next to the app.",
+                "Modo portátil ativado: tudo fica na pasta fita-data ao lado do app."
+            )));
         } else if let Some(candidate) = p.portable_candidate {
             let at = fmt::path(candidate.parent().unwrap_or(candidate));
             ui.label(theme::meta(tr!(
-                format!("To make baixavideo portable (e.g. on a USB stick), create a folder named baixavideo-data at {at} and restart."),
-                format!("Para deixar o baixavideo portátil (ex.: num pendrive), crie uma pasta chamada baixavideo-data em {at} e reinicie.")
+                format!("To make fita portable (e.g. on a USB stick), create a folder named fita-data at {at} and restart."),
+                format!("Para deixar o fita portátil (ex.: num pendrive), crie uma pasta chamada fita-data em {at} e reinicie.")
             )));
         }
     });

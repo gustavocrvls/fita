@@ -1,4 +1,4 @@
-# baixavideo — Project Plan
+# Fita — Project Plan
 
 A cross-platform (Windows / macOS / Linux) desktop app for downloading videos and audio. It's written in **Rust** with a native GUI (**egui**) and powered by **[yt-dlp](https://github.com/yt-dlp/yt-dlp)**.
 
@@ -29,13 +29,13 @@ A cross-platform (Windows / macOS / Linux) desktop app for downloading videos an
 | Background work | Standard threads + `std::sync::mpsc` channels (no async runtime) | Each download is one thread reading the child process's stdout. Simple, and nothing extra to pull in |
 | HTTP (thumbnails, optional yt-dlp update) | `ureq` with `rustls` | Pure-Rust TLS, so there's no OpenSSL dependency on Linux |
 | File dialogs | `rfd` with the `xdg-portal` feature | Native dialogs on Windows/macOS. On Linux it uses the desktop portal instead of linking GTK |
-| Settings & history | `serde` + JSON files | Saved in `baixavideo-data/` next to the executable when that folder can be written to (portable). Otherwise saved in the OS config folder (`directories` crate) |
+| Settings & history | `serde` + JSON files | Saved in `fita-data/` next to the executable when that folder can be written to (portable). Otherwise saved in the OS config folder (`directories` crate) |
 | Other crates | `serde_json` (parse yt-dlp output), `sha2` (verify binaries), `open` (open file/folder), `notify-rust` (notifications), `image` (thumbnails), `thiserror`/`anyhow` | |
 | Tests | `cargo test` (unit) + manual smoke tests on clean VMs | |
 
 ### How "one file" works
 
-1. **Build time:** `cargo xtask fetch-binaries [--target <triple> | --all]` downloads yt-dlp (zip), ffmpeg, ffprobe and qjs for that target. Each file is pinned to an exact release and SHA-256 in `xtask/src/manifest.rs`. They're saved compressed in `vendor/<triple>/` (git-ignored) with a `bundle.tsv` index. **Release** builds embed them with `include_bytes!` (via `build.rs`). **Debug** builds read them from `vendor/` so linking stays fast (`BAIXAVIDEO_EMBED=1` to embed anyway). Without `vendor/`, debug builds fall back to tools on `PATH`, and release builds refuse to build.
+1. **Build time:** `cargo xtask fetch-binaries [--target <triple> | --all]` downloads yt-dlp (zip), ffmpeg, ffprobe and qjs for that target. Each file is pinned to an exact release and SHA-256 in `xtask/src/manifest.rs`. They're saved compressed in `vendor/<triple>/` (git-ignored) with a `bundle.tsv` index. **Release** builds embed them with `include_bytes!` (via `build.rs`). **Debug** builds read them from `vendor/` so linking stays fast (`FITA_EMBED=1` to embed anyway). Without `vendor/`, debug builds fall back to tools on `PATH`, and release builds refuse to build.
 2. **First run, or after an app update:** the app unpacks them into `<cache>/bin/<bundle-id>/`, where the id comes from the files' hashes. It checks each hash, sets the executable bit, and only then renames the folder into place, so a crash or a second instance never sees half-written files. Folders from older versions are deleted. Later runs just check a `.complete` marker (~0.1 ms). Measured: ~4 s to unpack, plus a one-time ~15 s macOS security scan on the first yt-dlp run, which the app does in the background at startup.
 3. **Runtime:** it runs them with `std::process::Command`, never through a shell, so a URL can never inject commands.
 
@@ -43,7 +43,7 @@ A cross-platform (Windows / macOS / Linux) desktop app for downloading videos an
 
 - **Getting info:** `yt-dlp --dump-single-json --flat-playlist --no-warnings -- <url>` → JSON → `MediaInfo` (formats, or flat playlist entries). ~5.5 s for a YouTube video.
 - **Always passed:** `--ignore-config --encoding utf-8 --color never --no-js-runtimes --js-runtimes quickjs:<path-to-qjs> --ffmpeg-location <path>`. `--no-js-runtimes` stops a Deno/Node the user happens to have installed from taking priority, so the app behaves the same everywhere. `--remote-components` is never needed, because the official binaries already include the EJS scripts.
-- **Downloading:** `--newline --progress --progress-template "download:[baixavideo:progress]%(progress)j" --progress-template "postprocess:[baixavideo:postprocess]%(progress)j" --print "after_move:[baixavideo:file]%(filepath)s" --no-simulate --no-playlist -P <dir> -o <template> -f <format> -- <url>`. The tags mark our lines. Download progress goes to stdout but post-processing progress goes to **stderr**, so both streams are read and parsed. Events (`Progress`, `PostProcessing`, then exactly one of `Finished`/`Failed`/`Cancelled`) go to a callback; the UI forwards them over a channel and calls `ctx.request_repaint()`.
+- **Downloading:** `--newline --progress --progress-template "download:[fita:progress]%(progress)j" --progress-template "postprocess:[fita:postprocess]%(progress)j" --print "after_move:[fita:file]%(filepath)s" --no-simulate --no-playlist -P <dir> -o <template> -f <format> -- <url>`. The tags mark our lines. Download progress goes to stdout but post-processing progress goes to **stderr**, so both streams are read and parsed. Events (`Progress`, `PostProcessing`, then exactly one of `Finished`/`Failed`/`Cancelled`) go to a callback; the UI forwards them over a channel and calls `ctx.request_repaint()`.
 - **Cancelling:** kill the whole process tree (Unix: the child's own process group; Windows: `taskkill /T /F`), then delete every per-format file and its `.part`/`.part-FragN`/`.ytdl` leftovers. Verified: no files and no processes left behind.
 - **URL safety:** the URL always comes after `--`, so even a "URL" starting with `-` can't be read as an option.
 - **Updating yt-dlp (optional, off by default):** an "Update yt-dlp" button in Settings downloads the newest release, verifies its checksum, and saves it in the data folder. The app then prefers that copy, and "Reset to bundled version" goes back. Nothing ever updates automatically.
@@ -76,7 +76,7 @@ The `engine` module (a library crate, `src/lib.rs`) never touches egui, so it ca
 ### Planned folder structure
 
 ```
-baixavideo/
+fita/
 ├── Cargo.toml
 ├── build.rs                  # embeds vendor/<target>/ binaries, Windows icon/manifest
 ├── src/
@@ -92,7 +92,7 @@ baixavideo/
 │   ├── lib.rs                # exposes `engine` (also used by examples/)
 │   ├── engine/               # no egui in here
 │   │   ├── binaries.rs       # unpack + verify embedded binaries
-│   │   ├── paths.rs          # cache dir (BAIXAVIDEO_CACHE_DIR override)
+│   │   ├── paths.rs          # cache dir (FITA_CACHE_DIR override)
 │   │   ├── process.rs        # spawn without console window, kill process tree
 │   │   ├── ytdlp/
 │   │   │   ├── args.rs       # pure fn: options -> Vec<OsString> (unit tested)
@@ -139,14 +139,14 @@ baixavideo/
 - [x] Download list: progress bar, %, size, speed, ETA, part N, post-processing step, cancel / retry / open / show in folder / remove / clear finished
 - [x] Closing the window cancels running downloads and waits up to 2 s for cleanup (verified: no files or processes left)
 - [x] Playlists are shown (title, count, first entries); downloading them is M3
-- [x] Debug-only dev mode (`src/dev.rs`): `BAIXAVIDEO_DEV_URL` / `_DOWNLOAD` / `_OUTPUT_DIR` / `_SHOTS` drive the UI and save screenshots, used to check every state
+- [x] Debug-only dev mode (`src/dev.rs`): `FITA_DEV_URL` / `_DOWNLOAD` / `_OUTPUT_DIR` / `_SHOTS` drive the UI and save screenshots, used to check every state
 - [ ] Not yet clicked by a person: folder dialog, Open, Show in folder, Retry (built and type-checked, but dev mode can't press them)
 
 ### M3 — Queue, playlists, settings (2 days)
 - [x] Download queue with configurable parallel downloads (default 3, 1–5); queued items can be cancelled, failed ones retried (back to the queue)
 - [x] Playlists (and channel tabs): entries with checkboxes, select all/none; each one becomes its own queue item. Checked with a 36-video channel tab at 2 in parallel
 - [x] Settings page, saved to `settings.json` on change: folder, default quality, video format (**MP4 by default**, MKV, Original), filename template, parallel downloads, subtitles (off / embedded / files + languages), embed metadata and thumbnail (both on by default), cookies from browser, proxy
-- [x] Portable data folder: a `baixavideo-data/` folder next to the exe (next to the `.app` on macOS) turns it on; otherwise the OS data/cache dirs. `BAIXAVIDEO_DATA_DIR` / `BAIXAVIDEO_CACHE_DIR` override for tests
+- [x] Portable data folder: a `fita-data/` folder next to the exe (next to the `.app` on macOS) turns it on; otherwise the OS data/cache dirs. `FITA_DATA_DIR` / `FITA_CACHE_DIR` override for tests
 - [x] History tab (`history.json`, max 1000): search, Open, Show in folder, Download again, Copy link, Remove, Clear (with confirmation)
 - [x] "Check for update" / "Use bundled version" for yt-dlp: latest GitHub release, checked against its SHA2-256SUMS, unpacked into `<data>/yt-dlp/<version>/`; only used while newer than the bundled copy
 - [x] Automatic yt-dlp update (on by default, Settings checkbox): at most once a day, when the engine is first ready; installs the same verified way and shows "yt-dlp atualizado para X" in the status bar. "Use bundled version" turns it off so a broken release isn't reinstalled. Last check time in `<data>/yt-dlp-last-check`
@@ -173,9 +173,9 @@ baixavideo/
 
 ### M5 — Packaging & release (1–2 days)
 - [ ] Release profile: `opt-level = "z"` or `3`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "abort"`
-- [ ] **Windows:** static CRT (`-C target-feature=+crt-static`) so no VC++ redistributable is needed → `baixavideo-<ver>-windows-x64.exe` (+ arm64)
-- [ ] **macOS:** separate arm64 and x64 builds, each wrapped in a `.app` (`cargo-bundle` or a small xtask script) → `baixavideo-<ver>-macos-arm64.zip` / `-x64.zip`. A universal binary would carry both architectures' embedded ffmpeg (~200 MB)
-- [ ] **Linux:** build on an older Ubuntu (e.g. 20.04 container) so it runs on older glibc versions → `baixavideo-<ver>-linux-x64` (a plain binary; optionally also an AppImage)
+- [ ] **Windows:** static CRT (`-C target-feature=+crt-static`) so no VC++ redistributable is needed → `fita-<ver>-windows-x64.exe` (+ arm64)
+- [ ] **macOS:** separate arm64 and x64 builds, each wrapped in a `.app` (`cargo-bundle` or a small xtask script) → `fita-<ver>-macos-arm64.zip` / `-x64.zip`. A universal binary would carry both architectures' embedded ffmpeg (~200 MB)
+- [ ] **Linux:** build on an older Ubuntu (e.g. 20.04 container) so it runs on older glibc versions → `fita-<ver>-linux-x64` (a plain binary; optionally also an AppImage)
 - [ ] GitHub Actions matrix (windows-latest, macos-latest, ubuntu) → upload to GitHub Releases
 - [ ] Ship third-party licenses (ffmpeg GPL + source link, yt-dlp Unlicense + its `THIRD_PARTY_LICENSES.txt`, QuickJS-NG MIT, Geist fonts OFL) in an "About" screen and next to the download
 - [ ] Smoke test each build on a clean VM with nothing installed

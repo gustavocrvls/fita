@@ -5,7 +5,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use baixavideo::engine::{
+use eframe::egui;
+use fita::engine::{
     binaries::{self, Binaries},
     history::{self, History},
     paths,
@@ -13,8 +14,7 @@ use baixavideo::engine::{
     update,
     ytdlp::{self, DownloadEvent, DownloadOptions, FormatPreset, MediaInfo, YtDlpError},
 };
-use baixavideo::{i18n, tr};
-use eframe::egui;
+use fita::{i18n, tr};
 
 use crate::{
     desktop,
@@ -406,10 +406,10 @@ impl App {
             return;
         }
         self.auto_update_considered = true;
-        // Debug builds: `BAIXAVIDEO_DEV_FORCE_UPDATE=1` installs even when
+        // Debug builds: `FITA_DEV_FORCE_UPDATE=1` installs even when
         // up to date and not due, to exercise the whole path.
         #[cfg(debug_assertions)]
-        let forced = std::env::var_os("BAIXAVIDEO_DEV_FORCE_UPDATE").is_some();
+        let forced = std::env::var_os("FITA_DEV_FORCE_UPDATE").is_some();
         #[cfg(not(debug_assertions))]
         let forced = false;
         if forced {
@@ -455,7 +455,7 @@ impl App {
         }
     }
 
-    /// Debug builds: drive the UI from `BAIXAVIDEO_DEV_*` variables (see `dev.rs`).
+    /// Debug builds: drive the UI from `FITA_DEV_*` variables (see `dev.rs`).
     #[cfg(debug_assertions)]
     fn dev_tick(&mut self, ctx: &egui::Context) {
         let Some(mut dev) = self.dev.take() else {
@@ -518,7 +518,7 @@ impl App {
         ui.add_space(top_space);
         ui.horizontal(|ui| {
             ui.add_space(lights_inset);
-            ui.label(theme::title("baixavideo", 20.0));
+            ui.label(theme::title("fita", 20.0));
             ui.add_space(4.0);
             ui.label(
                 theme::caps(tr!("video downloader", "baixador de vídeos")).color(theme::faint()),

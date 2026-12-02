@@ -280,8 +280,7 @@ mod tests {
 
     #[test]
     fn uses_updated_copy_only_while_newer() {
-        let dir =
-            std::env::temp_dir().join(format!("baixavideo-test-update-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fita-test-update-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let version_dir = root(&dir).join("2026.12.10");
         fs::create_dir_all(&version_dir).unwrap();
@@ -306,8 +305,7 @@ mod tests {
 
     #[test]
     fn checks_at_most_once_a_day() {
-        let dir =
-            std::env::temp_dir().join(format!("baixavideo-test-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fita-test-check-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let now = 1_800_000_000;
@@ -326,8 +324,7 @@ mod tests {
     #[test]
     #[ignore = "network"]
     fn installs_latest_release() {
-        let dir =
-            std::env::temp_dir().join(format!("baixavideo-test-update-net-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fita-test-update-net-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let Outcome::Installed(tag) = install_latest(&dir, Some("0")).unwrap() else {
             panic!("expected an install");

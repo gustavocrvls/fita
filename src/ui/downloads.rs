@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use baixavideo::engine::ytdlp::{DownloadEvent, DownloadHandle, DownloadOptions, Progress};
-use baixavideo::tr;
 use eframe::egui;
+use fita::engine::ytdlp::{DownloadEvent, DownloadHandle, DownloadOptions, Progress};
+use fita::tr;
 
 use super::{
     card, fmt,

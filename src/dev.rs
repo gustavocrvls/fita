@@ -2,10 +2,10 @@
 //! auto-fill a URL, start the download, and save screenshots at given times.
 //!
 //! ```sh
-//! BAIXAVIDEO_DEV_URL='https://www.youtube.com/watch?v=jNQXAC9IVRw' \
-//! BAIXAVIDEO_DEV_DOWNLOAD=1 BAIXAVIDEO_DEV_OUTPUT_DIR=/tmp/out \
-//! BAIXAVIDEO_DEV_SHOTS='idle@1,loaded@10,done@20' \
-//! BAIXAVIDEO_DEV_SHOTS_DIR=/tmp/shots \
+//! FITA_DEV_URL='https://www.youtube.com/watch?v=jNQXAC9IVRw' \
+//! FITA_DEV_DOWNLOAD=1 FITA_DEV_OUTPUT_DIR=/tmp/out \
+//! FITA_DEV_SHOTS='idle@1,loaded@10,done@20' \
+//! FITA_DEV_SHOTS_DIR=/tmp/shots \
 //! cargo run
 //! ```
 //! The app closes itself after the last screenshot.
@@ -36,8 +36,8 @@ pub struct Dev {
 
 impl Dev {
     pub fn from_env() -> Option<Self> {
-        let url = env::var("BAIXAVIDEO_DEV_URL").ok();
-        let shots: Vec<(Duration, String)> = env::var("BAIXAVIDEO_DEV_SHOTS")
+        let url = env::var("FITA_DEV_URL").ok();
+        let shots: Vec<(Duration, String)> = env::var("FITA_DEV_SHOTS")
             .unwrap_or_default()
             .split(',')
             .filter_map(|spec| {
@@ -48,20 +48,20 @@ impl Dev {
                 ))
             })
             .collect();
-        if url.is_none() && shots.is_empty() && env::var_os("BAIXAVIDEO_DEV_TAB").is_none() {
+        if url.is_none() && shots.is_empty() && env::var_os("FITA_DEV_TAB").is_none() {
             return None;
         }
         Some(Self {
             url,
-            download: env::var("BAIXAVIDEO_DEV_DOWNLOAD").as_deref() == Ok("1"),
-            output_dir: env::var_os("BAIXAVIDEO_DEV_OUTPUT_DIR").map(PathBuf::from),
-            tab: match env::var("BAIXAVIDEO_DEV_TAB").as_deref() {
+            download: env::var("FITA_DEV_DOWNLOAD").as_deref() == Ok("1"),
+            output_dir: env::var_os("FITA_DEV_OUTPUT_DIR").map(PathBuf::from),
+            tab: match env::var("FITA_DEV_TAB").as_deref() {
                 Ok("history") => Some(crate::app::Tab::History),
                 Ok("settings") => Some(crate::app::Tab::Settings),
                 _ => None,
             },
             shots,
-            dir: env::var_os("BAIXAVIDEO_DEV_SHOTS_DIR").map_or_else(env::temp_dir, PathBuf::from),
+            dir: env::var_os("FITA_DEV_SHOTS_DIR").map_or_else(env::temp_dir, PathBuf::from),
             start: Instant::now(),
             saved: Arc::new(AtomicUsize::new(0)),
             requested: 0,
@@ -99,9 +99,9 @@ impl Dev {
     }
 }
 
-/// `BAIXAVIDEO_DEV_WINDOW=WIDTHxHEIGHT`, in points.
+/// `FITA_DEV_WINDOW=WIDTHxHEIGHT`, in points.
 pub fn window_size() -> Option<[f32; 2]> {
-    let value = env::var("BAIXAVIDEO_DEV_WINDOW").ok()?;
+    let value = env::var("FITA_DEV_WINDOW").ok()?;
     let (w, h) = value.split_once('x')?;
     Some([w.trim().parse().ok()?, h.trim().parse().ok()?])
 }

@@ -1,6 +1,6 @@
 //! Integration with the desktop: folders, file dialogs, opening files.
 
-use baixavideo::tr;
+use fita::tr;
 use std::{
     path::{Path, PathBuf},
     process::Command,

@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use baixavideo::engine::history::Entry;
-use baixavideo::tr;
 use eframe::egui;
+use fita::engine::history::Entry;
+use fita::tr;
 
 use super::{
     fmt,

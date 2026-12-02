@@ -10,7 +10,7 @@ use std::sync::{
     Arc,
 };
 
-use baixavideo::engine::settings::Appearance;
+use fita::engine::settings::Appearance;
 
 use eframe::egui::{
     self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, RichText, Stroke,

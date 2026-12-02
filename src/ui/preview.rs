@@ -2,15 +2,15 @@
 
 use std::path::Path;
 
-use baixavideo::engine::{
+use eframe::egui;
+use fita::engine::{
     settings::Quality,
     ytdlp::{
         AudioFormat, Container, Entry, Format, FormatPreset, MediaInfo, YtDlpError,
         MP4_COMPATIBLE_MAX_HEIGHT,
     },
 };
-use baixavideo::tr;
-use eframe::egui;
+use fita::tr;
 
 use super::{
     card, fmt,

@@ -65,8 +65,7 @@ mod tests {
 
     #[test]
     fn adds_newest_first_caps_and_round_trips() {
-        let dir =
-            std::env::temp_dir().join(format!("baixavideo-test-history-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("fita-test-history-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         assert!(History::load(&dir).entries.is_empty());
 

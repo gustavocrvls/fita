@@ -1,5 +1,5 @@
 /target
 /vendor/*
 !/vendor/.gitkeep
-/baixavideo-data
+/fita-data
 .DS_Store

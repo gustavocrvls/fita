@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use baixavideo::tr;
+use fita::tr;
 
 pub fn bytes(n: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];

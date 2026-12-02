@@ -415,26 +415,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
-name = "baixavideo"
-version = "0.1.0"
-dependencies = [
- "directories",
- "eframe",
- "egui_extras",
- "flate2",
- "image",
- "libc",
- "open",
- "rfd",
- "serde",
- "serde_json",
- "sha2",
- "sys-locale",
- "ureq",
- "zip",
-]
-
-[[package]]
 name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1227,6 +1207,26 @@ name = "find-msvc-tools"
 version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
+
+[[package]]
+name = "fita"
+version = "0.1.0"
+dependencies = [
+ "directories",
+ "eframe",
+ "egui_extras",
+ "flate2",
+ "image",
+ "libc",
+ "open",
+ "rfd",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sys-locale",
+ "ureq",
+ "zip",
+]
 
 [[package]]
 name = "fixedbitset"

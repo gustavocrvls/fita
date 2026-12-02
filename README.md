@@ -1,4 +1,4 @@
-# baixavideo
+# Fita
 
 A standalone, cross-platform (Windows / macOS / Linux) video downloader with a native Rust GUI ([egui](https://github.com/emilk/egui)), powered by [yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
@@ -19,4 +19,4 @@ cargo fmt              # format
 
 ## Legal
 
-You are responsible for complying with copyright law and the terms of service of the sites you download from. baixavideo does not bypass DRM.
+You are responsible for complying with copyright law and the terms of service of the sites you download from. Fita does not bypass DRM.

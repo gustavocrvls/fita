@@ -3,7 +3,7 @@
 //!
 //! Release builds embed them with `include_bytes!` (one self-contained file).
 //! Debug builds only reference the files in `vendor/` so linking stays fast;
-//! set `BAIXAVIDEO_EMBED=1` to embed in debug builds too.
+//! set `FITA_EMBED=1` to embed in debug builds too.
 
 use std::{env, fmt::Write as _, fs, path::PathBuf};
 
@@ -17,8 +17,8 @@ fn main() {
     let bundle = vendor.join("bundle.tsv");
 
     println!("cargo:rerun-if-changed={}", bundle.display());
-    println!("cargo:rerun-if-env-changed=BAIXAVIDEO_EMBED");
-    let embed = profile == "release" || env::var("BAIXAVIDEO_EMBED").as_deref() == Ok("1");
+    println!("cargo:rerun-if-env-changed=FITA_EMBED");
+    let embed = profile == "release" || env::var("FITA_EMBED").as_deref() == Ok("1");
 
     let mut code = String::from("&[\n");
     match fs::read_to_string(&bundle) {

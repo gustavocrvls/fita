@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use baixavideo::engine::{
+use fita::engine::{
     binaries, paths,
     ytdlp::{self, AudioFormat, Container, DownloadEvent, DownloadOptions, FormatPreset},
 };

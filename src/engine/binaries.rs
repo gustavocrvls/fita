@@ -1,4 +1,4 @@
-//! The third-party programs baixavideo runs: yt-dlp, ffmpeg, ffprobe and qjs.
+//! The third-party programs fita runs: yt-dlp, ffmpeg, ffprobe and qjs.
 //!
 //! They are bundled into the executable (see `build.rs`) and unpacked once into
 //! `<cache>/bin/<bundle-id>/`. The bundle id is derived from their hashes, so a

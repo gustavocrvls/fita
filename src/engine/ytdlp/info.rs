@@ -1,4 +1,4 @@
-//! The parts of yt-dlp's `--dump-single-json` output that baixavideo uses.
+//! The parts of yt-dlp's `--dump-single-json` output that fita uses.
 
 use serde::Deserialize;
 

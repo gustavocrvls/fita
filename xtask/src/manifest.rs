@@ -1,4 +1,4 @@
-//! Pinned third-party binaries bundled into baixavideo, per target.
+//! Pinned third-party binaries bundled into fita, per target.
 //!
 //! Every asset is pinned to an exact release and SHA-256. The digests come from
 //! the GitHub release API (`assets[].digest`). To upgrade, bump the release in

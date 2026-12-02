@@ -1,5 +1,5 @@
 [package]
-name = "baixavideo"
+name = "fita"
 version = "0.1.0"
 edition = "2021"
 description = "Standalone cross-platform video downloader powered by yt-dlp"
