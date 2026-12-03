@@ -1,9 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect x="100" y="100" width="824" height="824" rx="185" fill="#0a0a0b"/><rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#2a2a30" stroke-width="4"/>
-<g fill="none" stroke="#d4ff3a" stroke-width="30" stroke-linejoin="round" stroke-linecap="round">
-<rect x="222" y="322" width="580" height="390" rx="40"/>
-<circle cx="402" cy="497" r="62"/><circle cx="622" cy="497" r="62"/>
-<path d="M402 559 H622"/>
-<path d="M332 712 L362 642 H662 L692 712"/>
-</g>
-<circle cx="402" cy="497" r="16" fill="#d4ff3a"/><circle cx="622" cy="497" r="16" fill="#d4ff3a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Tape unwinding from a reel into a download arrow. -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0a0a0b"/>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#2a2a30" stroke-width="4"/>
+  <g transform="translate(-60 12)">
+    <g fill="none" stroke="#d4ff3a" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="512" cy="360" r="120"/>
+      <path d="M632 360 V640"/>
+      <path d="M512 560 L632 680 L752 560"/>
+      <path d="M382 760 H762"/>
+    </g>
+    <circle cx="512" cy="360" r="30" fill="#d4ff3a"/>
+  </g>
 </svg>

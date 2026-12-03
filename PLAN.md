@@ -169,7 +169,7 @@ fita/
 - [ ] Bundle a font that covers accents and CJK/emoji in video titles. egui's default font doesn't cover everything
 - [x] i18n: Portuguese (pt-BR) + English. `tr!("en", "pt")` next to each string (`src/i18n.rs`), including engine error messages. Settings → Language: Automatic (Portuguese if it is anywhere in the system's language list), Português, English
 - [ ] System notification when a download finishes
-- [x] Icon: lime cassette outline on near-black (`assets/icon/fita.svg`); window/taskbar icon, macOS `.icns` in the bundle, Windows `.exe` icon via `build.rs` (`winresource`)
+- [x] Icon: tape unwinding from a reel into a download arrow, lime on near-black (`assets/icon/fita.svg`); window/taskbar icon, macOS `.icns` in the bundle, Windows `.exe` icon via `build.rs` (`winresource`)
 
 ### M5 — Packaging & release (1–2 days)
 - [ ] Release profile: `opt-level = "z"` or `3`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "abort"`
