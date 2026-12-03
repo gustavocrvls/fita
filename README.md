@@ -9,7 +9,7 @@
   One app for Windows, macOS and Linux, with nothing else to install.
 </p>
 
-![Fita downloading a YouTube video](docs/screenshot.png)
+![Fita about to download Never Gonna Give You Up](docs/screenshot.png)
 
 Fita is a desktop app built on [yt-dlp](https://github.com/yt-dlp/yt-dlp). It has a native Rust interface ([egui](https://github.com/emilk/egui)), and yt-dlp, ffmpeg and a JavaScript runtime ([QuickJS-NG](https://github.com/quickjs-ng/quickjs)) are built in, so you download one file and it works.
 
